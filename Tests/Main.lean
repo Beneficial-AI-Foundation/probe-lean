@@ -261,13 +261,35 @@ def testGeneratedCompanionTheoremNames (result : TestResult) : IO TestResult := 
   result ← test "parent itself not selected" (!got.contains `X.spec) result
   return result
 
+-- Resolve generated declarations by name in testAnalysisHelpers.
+def InternalNameFixture.foo (n : Option Nat) : Fin 5 :=
+  match n with
+  | some _ => ⟨3, by decide⟩
+  | none => 0
+
+theorem InternalNameFixture.cases (n : Nat) : n = n := by
+  match n with
+  | 0 | 1 | 2 => rfl
+  | k+3 => rfl
+
 def testAnalysisHelpers (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
   IO.println "Testing isInternalName..."
   result ← test "underscore prefix" (isInternalName `_private) result
   result ← test "internal marker" (isInternalName `Foo._bar) result
-  result ← test "match marker" (isInternalName `Foo.match_1) result
+  result ← test "quoted dot and underscore" (!isInternalName `Foo.«x._y») result
+  result ← test "generated matcher" (isInternalName ``InternalNameFixture.foo.match_1) result
+  result ← test "generated grouped matcher" (isInternalName ``InternalNameFixture.cases.match_1_1) result
+  result ← test "generated proof" (isInternalName ``InternalNameFixture.foo._proof_1) result
+  result ← test "matcher descendant" (isInternalName `Foo.match_17.splitter) result
+  result ← test "embedded match" (!isInternalName `Foo.symbols_match_count) result
+  result ← test "match prefix" (!isInternalName `Foo.match_only) result
+  result ← test "embedded proof" (!isInternalName `Foo.lemma_proof_of_x) result
+  result ← test "empty numeric suffix" (!isInternalName `Foo.match_) result
+  result ← test "partial numeric suffix" (!isInternalName `Foo.proof_1a) result
+  result ← test "empty matcher group" (!isInternalName `Foo.match_1__2) result
+  result ← test "nonnumeric matcher group" (!isInternalName `Foo.match_1_count) result
   result ← test "proof marker" (isInternalName `Foo.proof_1) result
   result ← test "bracket marker" (isInternalName `«Foo[1]») result
   result ← test "normal name" (!isInternalName `Foo.bar) result
