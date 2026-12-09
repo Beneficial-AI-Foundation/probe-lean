@@ -220,8 +220,10 @@ declaration range and its parent name is generated. The parent rule covers what 
 derives from a generated declaration, such as `Nat.brecOn.go` and the constructors
 of a `below` inductive. Such a child is `auxiliary` whatever the kind of its parent,
 so the fold looks through it: a range-less `Color.rec.user` that a metaprogram adds
-loses its edge but not the dependencies under it. A declaration with a range is
-written in source, so a human-written `Color.rec.user` stays.
+loses its edge but not the dependencies under it. Every declaration written in
+source has a range, so a human-written `Color.rec.user` stays. A range does not
+prove the converse: some generated declarations carry one, such as the `ext` and
+`ext_iff` lemmas of `@[ext]`. They stay atoms, as before this test.
 
 The `structure` command names the constructor `mk` unless the source gives another
 name. That constructor is a member of its structure, and the output keeps no edge to
@@ -235,7 +237,8 @@ For a private name `_private.M.0.a.b.c`, the parents are `a.b` and `a`, each in 
 private and its public form. When the private form does not exist, the private form
 of another module counts (`otherModulePrivates`).
 
-Lean's own test for this is `Lean.isAutoDecl` (4.31 and later; renamed in 4.36). It
+Lean's own test for this is `Lean.isAutoDecl` (4.31 and later; renamed
+`isAutoDeclOrPrivate_Internal` by 4.35). It
 is in `CoreM`, absent from Lean 4.28 to 4.30, and adds tests that do not fit here:
 any `proof_` or `match_` prefix and any `ofNat` under an inductive type (which
 would catch `OfNat.ofNat`). -/
