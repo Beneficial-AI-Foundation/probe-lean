@@ -557,7 +557,8 @@ A declaration is generated when one of these rules holds, in this order:
    a `coinductive` predicate.
 5. It is the constructor `mk` of a structure.
 6. It has no declaration range, and a parent name is a generated declaration by rules 1 to 4
-   (`X.match_1.splitter`, `Nat.brecOn.go`). The `mk` of a structure does not count as a parent:
+   (`X.match_1.splitter`, `Nat.brecOn.go`). For a private name, the parent can also be private
+   to another module (`_private.L.0.f.match_1.splitter` under a matcher of module `M`). The `mk` of a structure does not count as a parent:
    a human can write `Point.mk.foo`.
 
 Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
@@ -603,7 +604,8 @@ The fold traverses two classes of value-bearing (`def`, `theorem`, `opaque`) con
 is generated declarations of kind `auxiliary` (see [Generated declarations](#generated-declarations)).
 The second is project constants with no declaration range. It does not traverse generated
 declarations of kind `member`, axioms, inductives, constructors, recursors, `Quot`, or emitted
-atoms. Every equation lemma `f.eq_N` is a `member`, whatever `N` is. A direct reference keeps its
+atoms. Every equation lemma `f.eq_N` is a `member`, whatever `N` is, unless rule 1 makes it an
+`auxiliary` (`_f.eq_1` of a definition `_f`). A direct reference keeps its
 usual place: the test for generated declarations, not the fold, decides whether it is listed.
 
 One more rule runs before the fold and drops a direct reference: the generated body of a

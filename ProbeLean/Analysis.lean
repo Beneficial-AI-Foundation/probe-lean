@@ -81,6 +81,20 @@ private def matcherChildKind (env : Environment) (n : Name) : Option GeneratedKi
 private def isCoinductiveCompanionName (s : String) : Bool :=
   s == "casesOn" || s == "functor_unfold"
 
+/-- For a private name `p = _private.L.0.x`, the declarations `_private.M.0.x` of the
+    other imported modules `M`. A module can realize a declaration under a private
+    declaration of another module, and Lean names it with its own main module
+    (`mkPrivateName`), so the parent `_private.L.0.x` does not exist. Each call reads
+    the module list, so callers use it only for names that no other rule caught. -/
+private def otherModulePrivates (env : Environment) (p : Name) : Array Name :=
+  match privatePrefix? p with
+  | none => #[]
+  | some _ =>
+    let u := privateToUserName p
+    env.header.moduleNames.filterMap fun m =>
+      let q := mkPrivateNameCore m u
+      if q != p && env.contains q then some q else none
+
 /-- Whether `n = _private.L.0.x.s` is an equation lemma (`eq_N`, `eq_def`,
     `eq_unfold`) that module `L` realized for a private definition or matcher
     `_private.M.0.x` of another module `M`. Lean names the lemma with the main module
@@ -93,10 +107,8 @@ private def isOtherModulePrivateEqn (env : Environment) (n : Name) : Bool :=
   | .str p s =>
     (privatePrefix? p).isSome &&
     (Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") &&
-    let u := privateToUserName p
-    env.header.moduleNames.any fun m =>
-      let q := mkPrivateNameCore m u
-      q != p && (isRegisteredMatcher env q || env.find? q matches some (.defnInfo _))
+    (otherModulePrivates env p).any fun q =>
+      isRegisteredMatcher env q || (env.find? q matches some (.defnInfo _))
   | _ => false
 
 /-- For a private name `_private.M.0.x`, `env` with main module `M`; otherwise `env`.
@@ -210,7 +222,8 @@ its selection range points to the written `mk`. A structure constructor does not
 make its children generated: a human can write `Point.mk.foo`.
 
 For a private name `_private.M.0.a.b.c`, the parents are `a.b` and `a`, each in its
-private and its public form.
+private and its public form. When the private form does not exist, the private form
+of another module counts (`otherModulePrivates`).
 
 Lean's own test for this is `Lean.isAutoDecl` (4.31 and later; renamed in 4.36). It
 is in `CoreM`, absent from Lean 4.28 to 4.30, and adds tests that do not fit here:
@@ -231,7 +244,12 @@ def generatedKind (env : Environment) (name : Name) : Option GeneratedKind := Id
     if env.contains p && (ownGeneratedKind env p).isSome then return some .auxiliary
     if let some pp := priv then
       let q := pp ++ p
-      if env.contains q && (ownGeneratedKind env q).isSome then return some .auxiliary
+      if env.contains q then
+        if (ownGeneratedKind env q).isSome then return some .auxiliary
+      -- A parent private to another module, such as the matcher of
+      -- `_private.L.0.f.match_1.splitter` that module `M` declares.
+      else if (otherModulePrivates env q).any (ownGeneratedKind env · |>.isSome) then
+        return some .auxiliary
     p := p.getPrefix
   return none
 
