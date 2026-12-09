@@ -111,20 +111,24 @@ private def ctorLemmaNames : List String := ["inj", "injEq", "sizeOf_spec"]
     auxiliary recursors (`auxRecExt`), but not all of them: `noConfusionType`,
     `ctorIdx` (and `toCtorIdx`, a deprecated alias for enumeration types),
     `ctorElimType`, and the `brecOn` and
-    `below` of an inductive predicate carry no tag, and neither do `ofNat` and
-    `ofNat_ctorIdx`, which `deriving DecidableEq` adds to an enumeration type
-    (`Lean.Elab.Deriving.DecEq.mkEnumOfNat`). The list is Lean's own
+    `below` of an inductive predicate carry no tag. The list is Lean's own
     (`Lean.isAutoDecl`, Lean 4.31 and later) without `ndrec` and `ndrecOn`, which
-    `Eq.ndrec` would match. A hand-written `OfNat.ofNat` has a declaration range, so
-    this name rule does not reach it. The list adds `ibelow` and `binductionOn` from
-    older Lean versions, `ofNat_ctorIdx`, and the indexed forms of mutual and nested
-    types (`below_1`, `brecOn_2`). -/
+    `Eq.ndrec` would match, and without `ofNat` (`enumHelperNames`). It adds `ibelow`
+    and `binductionOn` from older Lean versions, and the indexed forms of mutual and
+    nested types (`below_1`, `brecOn_2`). -/
 private def isInductiveCompanionName (s : String) : Bool :=
   let indexed (pre : String) := (s.dropPrefix? pre).any fun t => t.toString.isNat
   ["casesOn", "recOn", "brecOn", "binductionOn", "below", "ibelow", "noConfusionType",
-   "noConfusion", "ctorIdx", "toCtorIdx", "ctorElim", "ctorElimType", "ofNat",
-   "ofNat_ctorIdx"].contains s ||
+   "noConfusion", "ctorIdx", "toCtorIdx", "ctorElim", "ctorElimType"].contains s ||
   indexed "below_" || indexed "ibelow_" || indexed "brecOn_"
+
+/-- The helpers that `deriving DecidableEq` adds to an enumeration type `T`
+    without a declaration range (`Lean.Elab.Deriving.DecEq.mkEnumOfNat`): `T.ofNat`
+    and the theorem `T.ofNat_ctorIdx`. They are `auxiliary`, not members: the derived
+    instance reaches the constructors of `T` through `T.ofNat`, and the fold keeps
+    those edges. A hand-written `OfNat.ofNat` has a declaration range, so this name
+    rule does not reach it. -/
+private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
 
 /-- What Lean records about `n` itself, without looking at its parent.
 
@@ -183,6 +187,8 @@ private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKi
          (isCoinductiveCompanionName s && env.find? (p ++ `_functor) matches some (.inductInfo _))
       then
         some .member
+      else if enumHelperNames.contains s && env.find? p matches some (.inductInfo _) then
+        some .auxiliary
       else none
     | _ => none
 

@@ -553,7 +553,7 @@ A declaration is generated when one of these rules holds, in this order:
    of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
    demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
    `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
-   `ctorElim`, `below_N`, `ofNat`, ...) under an inductive type, or `casesOn` or `functor_unfold` under
+   `ctorElim`, `below_N`, ...) or a helper of `deriving DecidableEq` (`ofNat`) under an inductive type, or `casesOn` or `functor_unfold` under
    a `coinductive` predicate.
 5. It is the constructor `mk` of a structure.
 6. It has no declaration range, and a parent name is a generated declaration by rules 1 to 4
@@ -577,7 +577,8 @@ lemma that one module realizes for a private definition of another module, such 
 Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
 uses. Kind `member` is a structural member of a type or definition: rules 3 and 5, equation
 lemmas, constructor lemmas and companions. The fold does not look through it. Kind `auxiliary`
-is everything else: rules 1, 2 and 6, and the names that Lean realizes on demand. When it has a value, the fold looks
+is everything else: rules 1, 2 and 6, the names that Lean realizes on demand, and the `ofNat`
+helpers of `deriving DecidableEq`. When it has a value, the fold looks
 through it and adds the project constants under it.
 
 `notation` and `syntax` declarations, such as `«term𝔼[_]»`, are not generated. The `_aux_`
