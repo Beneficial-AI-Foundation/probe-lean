@@ -575,7 +575,7 @@ another module realizes, such as `_private.M.0.foo.match_1.eq_1`, is generated.
 Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
 uses. Kind `member` is a structural member of a type or definition: rules 3 and 5, equation
 lemmas, constructor lemmas and companions. The fold does not look through it. Kind `auxiliary`
-is everything else: rules 1, 2 and 6, and the names that Lean realizes on demand. The fold looks
+is everything else: rules 1, 2 and 6, and the names that Lean realizes on demand. When it has a value, the fold looks
 through it and adds the project constants under it.
 
 `notation` and `syntax` declarations, such as `«term𝔼[_]»`, are not generated. The `_aux_`
