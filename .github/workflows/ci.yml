@@ -93,6 +93,7 @@ jobs:
           cat extract.stderr >&2
           "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . | tee check-axioms.out
           lake env lean --run AuxFoldCheck.lean
+          LEAN_PATH="$GITHUB_WORKSPACE/.lake/build/lib/lean:$PWD/.lake/build/lib/lean" lean --run KindCheck.lean
           python3 "$GITHUB_WORKSPACE/tools/audit/check-graph.py" .verilib/probes/lean_*.json > check-graph.out
           cat check-graph.out
           lake env lean --run TaintCheck.lean extract.stderr check-axioms.out check-graph.out
@@ -405,6 +406,7 @@ jobs:
           cat extract.stderr >&2
           "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . | tee check-axioms.out
           lake env lean --run AuxFoldCheck.lean
+          LEAN_PATH="$GITHUB_WORKSPACE/.lake/build/lib/lean:$PWD/.lake/build/lib/lean" lean --run KindCheck.lean
           python3 "$GITHUB_WORKSPACE/tools/audit/check-graph.py" .verilib/probes/lean_*.json > check-graph.out
           cat check-graph.out
           lake env lean --run TaintCheck.lean extract.stderr check-axioms.out check-graph.out

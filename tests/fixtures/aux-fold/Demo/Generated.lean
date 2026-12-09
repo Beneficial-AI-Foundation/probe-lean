@@ -1,0 +1,69 @@
+import Lean
+/-!
+Generated-declaration fixtures (issue #170). probe-lean imports with
+`loadExts := false`, so the matcher, auxiliary-recursor and `noConfusion` records
+must come from the per-module extension entries. Every declaration here is
+sorry-free and untrusted. `AuxFoldCheck.lean` asserts the atoms and the edges.
+-/
+namespace Gen
+
+def pick (n : Option Nat) (m : Nat) : Nat :=
+  match n, m with
+  | some k, 0 => k
+  | _, _ => 1
+
+structure Point where
+  x : Nat
+  y : Nat
+
+/-- Not a structure: its constructor `Box.mk` stays an edge. -/
+inductive Box where
+  | mk (n : Nat)
+
+/-- Five equations: `five.eq_5` is generated. The old suffix list stopped at `eq_3`. -/
+def five : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | _ => 4
+
+/-- Human-written declarations whose names end like generated ones. -/
+def Holder.mk : Nat := 1
+def Holder.elim : Nat := 2
+theorem Holder.bar.inj : True := trivial
+def Point.mk.foo : Nat := 0
+theorem Box.rec.user : True := trivial
+
+/-- Lean makes no `ctorIdx` for a `Prop`-valued inductive, so this one is written. -/
+inductive Token : Prop
+  | tok
+theorem Token.ctorIdx : True := trivial
+
+/-- References each kind once. Kept edges: `Holder.mk`, `Holder.elim`,
+    `Holder.bar.inj`, `Box.rec.user`, `Token.ctorIdx`, `Box.mk`, `False.elim`.
+    Dropped edges: `Point.mk`, `five.eq_5`. -/
+theorem useAll (h : False) :
+    Holder.mk + Holder.elim = 3 ∧ (Box.mk 1 = Box.mk 1) ∧ (Point.mk 1 2).x = 1 ∧
+      five 4 = 4 ∧ True ∧ True ∧ True ∧ (1 = 2) := by
+  refine ⟨rfl, rfl, rfl, five.eq_5 4 (by omega) (by omega) (by omega) (by omega),
+    Holder.bar.inj, Box.rec.user, Token.ctorIdx, ?_⟩
+  exact False.elim h
+
+theorem useCongr (a b : Nat) (h : a = b) : Point.mk a 0 = Point.mk b 0 :=
+  Point.mk.congr_simp a b h 0 0 rfl
+
+/-- The dependency under the range-less `Box.rec.machine`. -/
+theorem machineTarget : True := trivial
+
+-- A metaprogram adds `Box.rec.machine` under the recursor `Box.rec`, with no
+-- declaration range. It is a generated `auxiliary`: the edge to it is dropped, and
+-- the fold reaches `machineTarget` through it.
+open Lean Elab Command in
+run_cmd liftCoreM <| addDecl (.thmDecl
+  { name := `Gen.Box.rec.machine, levelParams := [], type := mkConst ``True,
+    value := mkConst `Gen.machineTarget })
+
+theorem useMachine : True := Box.rec.machine
+
+end Gen

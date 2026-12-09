@@ -123,6 +123,44 @@ def checkFixpointPrecondition (fs : Failures) (env : Environment) : IO Unit := d
   check fs "the hand-written Demo.User.mutual has a declaration range"
     ((declRangeExt.find? env `Demo.User.mutual).isSome)
 
+/-- Precondition for the generated-declaration fixtures (issue #170,
+`Demo/Generated.lean`, `Demo/GeneratedUse.lean`): the generated names exist without
+a declaration range, the hand-written lookalikes have one, and the hosts reference
+them. Without this half the output checks could pass on names Lean never made. -/
+def checkGeneratedPrecondition (fs : Failures) (env : Environment) : IO Unit := do
+  IO.println "Precondition: generated declarations and hand-written lookalikes"
+  let privEq := mkPrivateNameCore `Demo.GeneratedUse `Gen.pick.match_1.eq_1
+  for g in [`Gen.five.eq_5, `Gen.Point.mk.congr_simp, `Gen.pick.match_1, privEq] do
+    check fs s!"{g} exists with no declaration range"
+      ((env.find? g).isSome && (declRangeExt.find? env g).isNone)
+  check fs "Gen.pick.match_1 is declared in Demo.Generated, not where its equation is"
+    ((env.getModuleIdxFor? `Gen.pick.match_1).bind (env.allImportedModuleNames[·.toNat]?)
+      == some `Demo.Generated &&
+     (env.getModuleIdxFor? privEq).bind (env.allImportedModuleNames[·.toNat]?)
+      == some `Demo.GeneratedUse)
+  for h in [`Gen.Holder.mk, `Gen.Holder.elim, `Gen.Holder.bar.inj, `Gen.Point.mk.foo,
+      `Gen.Box.rec.user, `Gen.Token.ctorIdx] do
+    check fs s!"{h} has a declaration range" (declRangeExt.find? env h).isSome
+  let uses (host d : Name) := ((env.find? host).elim #[] usedConsts).contains d
+  for d in [`Gen.five.eq_5, `Gen.Point.mk, `Gen.Box.mk, `Gen.Holder.mk, `Gen.Box.rec.user,
+      `Gen.Token.ctorIdx, `False.elim] do
+    check fs s!"Gen.useAll references {d}" (uses `Gen.useAll d)
+  check fs "Gen.pickMatchEq references the private matcher equation"
+    (uses `Gen.pickMatchEq privEq)
+  check fs "Gen.useCongr references Gen.Point.mk.congr_simp"
+    (uses `Gen.useCongr `Gen.Point.mk.congr_simp)
+  check fs "Gen.Box.rec.machine has no declaration range and refers to Gen.machineTarget"
+    ((declRangeExt.find? env `Gen.Box.rec.machine).isNone &&
+     uses `Gen.Box.rec.machine `Gen.machineTarget && uses `Gen.useMachine `Gen.Box.rec.machine)
+  -- The records that make the private copy a `member` after import: its parent is a
+  -- registered matcher in the entries of `Demo.Generated`, and its last part is `eq_N`.
+  let genIdx := env.allImportedModuleNames.idxOf? `Demo.Generated
+  check fs "Gen.pick.match_1 is in the matcher entries of Demo.Generated"
+    (genIdx.any fun i => (Meta.Match.Extension.extension.getModuleEntries env i).any
+      (·.name == `Gen.pick.match_1))
+  check fs "the private matcher equation ends in eq_N"
+    (match privEq with | .str _ s => Meta.isEqnReservedNameSuffix s | _ => false)
+
 def checkPrecondition (fs : Failures) : IO Unit := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Demo }] {} (level := OLeanLevel.private)
@@ -165,6 +203,7 @@ def checkPrecondition (fs : Failures) : IO Unit := do
       (!direct.any fun d => looksAuxiliary d && reachesViaAux env {} d)
   checkFixpointPrecondition fs env
   checkMutualPrecondition fs env
+  checkGeneratedPrecondition fs env
 
 /-- The extract artifact under `.verilib/probes/`, and only if there is exactly
 one. The filename embeds the git commit (`lean_demo_<sha>.json`), so a leftover
@@ -282,6 +321,49 @@ def checkMutualOutput (fs : Failures) (data : Json) : IO Unit := do
   for host in ["wfEven", "stEven", "treeSize", "lrA", "wfHalf", "ppEven", "modEven"] do
     check fs s!"{host} is transitively-verified"
       (statusOf data s!"probe:{host}" == some "transitively-verified")
+/-- Output checks for generated declarations (issue #170). `extract` reads Lean's
+records from the module entries here, as on a real project. -/
+def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
+  IO.println ""
+  IO.println "Extract output: generated declarations are dropped, lookalikes kept"
+  for (atom, kind) in [("probe:Gen.Holder.mk", "def"), ("probe:Gen.Holder.elim", "def"),
+      ("probe:Gen.Holder.bar.inj", "theorem"), ("probe:Gen.Point.mk.foo", "def"),
+      ("probe:Gen.Box.rec.user", "theorem"), ("probe:Gen.Token.ctorIdx", "theorem")] do
+    check fs s!"{atom} is an atom of kind {kind}" (kindOf data atom == some kind)
+  let .ok obj := data.getObj? | check fs "data is an object" false
+  let generated (s : String) :=
+    s.endsWith "match_1" || s.endsWith ".eq_5" || s.endsWith "congr_simp" ||
+    s.endsWith "match_1.eq_1" || s == "probe:Gen.Point.mk"
+  let arrays := ["dependencies", "type-dependencies", "term-dependencies",
+    "type-dependencies-external", "term-dependencies-external"]
+  let atoms := obj.toArray.map (·.1)
+  check fs "no generated Gen declaration is an atom"
+    (!atoms.any fun a => a.startsWith "probe:Gen." && generated a)
+  check fs "no atom lists a generated Gen declaration"
+    (!atoms.any fun a => arrays.any fun f =>
+      (depsOf data a f).any fun d => d.startsWith "probe:Gen." && generated d)
+  check fs "Gen.useAll lists exactly the hand-written project names and Box.mk"
+    (depsOf data "probe:Gen.useAll" "dependencies" ==
+      #["probe:Gen.Box", "probe:Gen.Box.mk", "probe:Gen.Box.rec.user",
+        "probe:Gen.Holder.bar.inj", "probe:Gen.Holder.elim", "probe:Gen.Holder.mk",
+        "probe:Gen.Point.x", "probe:Gen.Token.ctorIdx", "probe:Gen.five"])
+  check fs "Gen.useAll keeps the external edges to False.elim and And.intro"
+    (let ext := depsOf data "probe:Gen.useAll" "term-dependencies-external"
+     ext.contains "probe:False.elim" && ext.contains "probe:And.intro")
+  check fs "Gen.pickMatchEq is an atom of kind theorem"
+    (kindOf data "probe:Gen.pickMatchEq" == some "theorem")
+  check fs "Gen.pickMatchEq has no project dependency"
+    (depsOf data "probe:Gen.pickMatchEq" "dependencies").isEmpty
+  let privEq := "probe:_private.Demo.GeneratedUse.0.Gen.pick.match_1.eq_1"
+  check fs "no array of Gen.pickMatchEq lists the private matcher equation"
+    (!arrays.any fun f => (depsOf data "probe:Gen.pickMatchEq" f).contains privEq)
+  check fs "the private matcher equation is not an atom" (data.getObjVal? privEq).toOption.isNone
+  check fs "Gen.useMachine reaches Gen.machineTarget through the range-less Box.rec.machine"
+    (depsOf data "probe:Gen.useMachine" "dependencies" == #["probe:Gen.machineTarget"])
+  check fs "Gen.Box.rec.machine is not an atom"
+    (data.getObjVal? "probe:Gen.Box.rec.machine").toOption.isNone
+  check fs "Gen.useCongr reaches Gen.Point through the folded congr_simp"
+    (depsOf data "probe:Gen.useCongr" "dependencies" == #["probe:Gen.Point"])
 
 def checkExtractOutput (fs : Failures) : IO Unit := do
   IO.println ""
@@ -318,6 +400,7 @@ def checkExtractOutput (fs : Failures) : IO Unit := do
     (statusOf data "probe:sorried_bound" == some "unverified")
   checkFixpointOutput fs data
   checkMutualOutput fs data
+  checkGeneratedOutput fs data
   -- `kind` from imported extension entries (issue #111, `Demo/Kinds.lean`), and
   -- Prop-valued projections, which Lean compiles as theorems (issue #115).
   for (atom, kind) in [("probe:Foo", "class"), ("probe:fooNat", "instance"),
