@@ -429,6 +429,10 @@ run_cmd do
     ("imported: a private method-spec theorem is auxiliary (if the toolchain has it)",
       let n := mkPrivateNameCore `Init.Grind.ToInt `Lean.Grind.instBEqIntInterval.beq_spec
       !env.contains n || aux n),
+    ("imported: an equation realized for another module's private def is a member \
+      (if the toolchain has it)",
+      let n := mkPrivateNameCore `Init.Data.Array.Lemmas `Array.mapM.map.eq_1
+      !env.contains n || mem n),
     ("imported: Nat.rec is a member", mem ``Nat.rec),
     ("imported: Nat.casesOn is a member", mem ``Nat.casesOn),
     ("imported: Nat.below is a member", mem ``Nat.below),
