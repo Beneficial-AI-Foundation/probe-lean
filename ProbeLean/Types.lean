@@ -227,7 +227,8 @@ structure Atom where
   downstream classifier can reconstruct the full reachability graph, which the
   project-filtered `typeDependencies` omits. -/
   typeDependenciesExternal : Array String := #[]
-  /-- Non-project (external) term dependencies: the body's external deps. -/
+  /-- Non-project (external) term dependencies: the external deps of the body, or of the
+  constructor signatures of an inductive. -/
   termDependenciesExternal : Array String := #[]
   codeModule : String
   codePath : String
@@ -431,7 +432,8 @@ structure UnifiedAtom where
   downstream classifier can reconstruct the full reachability graph, which the
   project-filtered `typeDependencies` omits. -/
   typeDependenciesExternal : Array String := #[]
-  /-- Non-project (external) term dependencies: the body's external deps. -/
+  /-- Non-project (external) term dependencies: the external deps of the body, or of the
+  constructor signatures of an inductive. -/
   termDependenciesExternal : Array String := #[]
   codeModule : String
   codePath : String
