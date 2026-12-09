@@ -214,9 +214,13 @@ def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[]) : Depe
   let value := valueOf info
   let typeConsts := type.getUsedConstants
   let ctorConsts := (ctorTypes.flatMap (·.getUsedConstants)).filter (· != info.name)
-  let valueConsts := (match value with
+  let valueConsts := match value with
     | some v => v.getUsedConstants
-    | none => #[]) ++ ctorConsts |>.toList.eraseDups.toArray
+    | none => #[]
+  -- `getUsedConstants` returns each name once. Only the constructor types of an
+  -- inductive can repeat a name, so only they need the quadratic `eraseDups`.
+  let valueConsts := if ctorConsts.isEmpty then valueConsts
+    else (valueConsts ++ ctorConsts).toList.eraseDups.toArray
   let all := (typeConsts ++ valueConsts).toList.eraseDups.toArray
   let sortByName (arr : Array Name) := arr.qsort fun a b => a.toString < b.toString
   { typeDeps := sortByName typeConsts, termDeps := sortByName valueConsts, all := sortByName all }
