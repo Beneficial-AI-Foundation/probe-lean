@@ -563,7 +563,8 @@ A declaration is generated when one of these rules holds, in this order:
 
 Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
 apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
-under a `Prop`-valued inductive type.
+under a `Prop`-valued inductive type. Some generated declarations also have a range, such as the
+`ext` and `ext_iff` lemmas of `@[ext]`. No rule catches them, so they stay atoms.
 
 Constructors: only the `mk` of a structure is generated. A named structure constructor such as
 `And.intro` and every constructor of an inductive type, also one named `mk`, stay edges. The test
