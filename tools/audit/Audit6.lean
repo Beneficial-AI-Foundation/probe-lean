@@ -92,6 +92,24 @@ private def matcherChildKind (env : Environment) (n : Name) : Option GeneratedKi
 private def isCoinductiveCompanionName (s : String) : Bool :=
   s == "casesOn" || s == "functor_unfold"
 
+/-- Whether `n = _private.L.0.x.s` is an equation lemma (`eq_N`, `eq_def`,
+    `eq_unfold`) that module `L` realized for a private definition or matcher
+    `_private.M.0.x` of another module `M`. Lean names the lemma with the main module
+    of the module that realizes it (`mkPrivateName`), so neither `_private.L.0.x` nor
+    `x` exists. Example: `_private.Init.Data.Array.Lemmas.0.Array.mapM.map.eq_1` for
+    `_private.Init.Data.Array.Basic.0.Array.mapM.map`. The search over the imported
+    modules runs only for a private name with such a last part. -/
+private def isOtherModulePrivateEqn (env : Environment) (n : Name) : Bool :=
+  match n with
+  | .str p s =>
+    (privatePrefix? p).isSome &&
+    (Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") &&
+    let u := privateToUserName p
+    env.header.moduleNames.any fun m =>
+      let q := mkPrivateNameCore m u
+      q != p && (isRegisteredMatcher env q || env.find? q matches some (.defnInfo _))
+  | _ => false
+
 /-- For a private name `_private.M.0.x`, `env` with main module `M`; otherwise `env`.
     Lean builds a private name that it reserves, such as the private method-spec
     theorem `_private.M.0.inst.beq_spec` (`Lean.Meta.mkSpecTheoremName`) or the
@@ -145,7 +163,8 @@ for these generated ones. So the name rules apply only to a declaration without 
 range (`declRangeExt`):
 5. A child of a matcher (`matcherChildKind`): `eq_N` is a `member`, any other
    child is `auxiliary`. Then an equation lemma: `eq_N`, `eq_def` or `eq_unfold` of
-   a safe definition (`Lean.Meta.declFromEqLikeName`).
+   a safe definition (`Lean.Meta.declFromEqLikeName`), or of a private definition
+   or matcher of another module (`isOtherModulePrivateEqn`).
 6. Any other reserved name (`Lean.isReservedName`): a name that Lean realizes on
    demand, such as `congr_simp`, `hcongr_N`, `induct` and `fun_cases`.
 7. A constructor lemma under a constructor, a companion under an inductive type
@@ -170,6 +189,7 @@ private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKi
   else if let some k := matcherChildKind env n then some k
   else if both fun e m => (Meta.declFromEqLikeName e m).isSome then some .member
   else if both isReservedName then some .auxiliary
+  else if isOtherModulePrivateEqn env n then some .member
   else
     match n with
     | .str p s =>
@@ -195,9 +215,9 @@ written in source, so a human-written `Color.rec.user` stays.
 The `structure` command names the constructor `mk` unless the source gives another
 name. That constructor is a member of its structure, and the output keeps no edge to
 it. Every other constructor stays: a named structure constructor such as `And.intro`
-and the constructors of an inductive type such as `Color.red` and `Box.mk`. Lean
-keeps no record of whether the source named the constructor, so
-`structure S where mk ::` counts as the default. A structure constructor does not
+and the constructors of an inductive type such as `Color.red` and `Box.mk`. The test
+reads only the name, so `structure S where mk ::` counts as the default, even though
+its selection range points to the written `mk`. A structure constructor does not
 make its children generated: a human can write `Point.mk.foo`.
 
 For a private name `_private.M.0.a.b.c`, the parents are `a.b` and `a`, each in its

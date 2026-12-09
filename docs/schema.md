@@ -565,12 +565,13 @@ apply to a human-written declaration, such as a theorem `Color.rec.user` or a `c
 under a `Prop`-valued inductive type.
 
 Constructors: only the `mk` of a structure is generated. A named structure constructor such as
-`And.intro` and every constructor of an inductive type, also one named `mk`, stay edges. Lean
-does not record whether the source named a structure constructor, so `structure S where mk ::`
-counts as generated.
+`And.intro` and every constructor of an inductive type, also one named `mk`, stay edges. The test
+reads only the name of a structure constructor, so `structure S where mk ::` counts as generated.
 
 A private declaration is tested in its private and its public form. A matcher equation that
-another module realizes, such as `_private.M.0.foo.match_1.eq_1`, is generated.
+another module realizes, such as `_private.M.0.foo.match_1.eq_1`, is generated. So is an equation
+lemma that one module realizes for a private definition of another module, such as
+`_private.Init.Data.Array.Lemmas.0.Array.mapM.map.eq_1`.
 
 Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
 uses. Kind `member` is a structural member of a type or definition: rules 3 and 5, equation
