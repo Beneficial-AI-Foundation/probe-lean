@@ -548,7 +548,9 @@ A declaration is generated when one of these rules holds, in this order:
    probe-lean also applies this rule to a name that a human wrote, such as `def _x`.
 2. Lean registered the declaration as a matcher (`X.match_1`).
 3. Lean tagged it as an auxiliary recursor (`casesOn`, `recOn`, `brecOn`, `below`) or as a
-   `noConfusion`, or it is a recursor (`X.rec`).
+   `noConfusion`, or it is a recursor (`X.rec`), or it is the `below` inductive or the `brecOn`
+   theorem of a recursive inductive predicate. Lean does not tag the last two, but it makes them
+   for every such predicate, and nobody else can declare those names.
 4. It has no declaration range, and its name has a form that Lean generates: an equation lemma
    of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
    demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
@@ -563,8 +565,10 @@ A declaration is generated when one of these rules holds, in this order:
 
 Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
 apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
-under a `Prop`-valued inductive type. Some generated declarations also have a range, such as the
-`ext` and `ext_iff` lemmas of `@[ext]`. No rule catches them, so they stay atoms.
+under a `Prop`-valued inductive type. Rules 1 to 3 do not depend on the range. Some generated
+declarations have a range: `add_decl_doc T.below` gives the generated `T.below` one, and rule 3
+still catches it. The `ext` and `ext_iff` lemmas of `@[ext]` also have a range. No rule catches
+them, so they stay atoms.
 
 Constructors: only the `mk` of a structure is generated. A named structure constructor such as
 `And.intro` and every constructor of an inductive type, also one named `mk`, stay edges. The test

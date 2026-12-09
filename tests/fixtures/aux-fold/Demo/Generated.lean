@@ -53,6 +53,25 @@ theorem useAll (h : False) :
 theorem useCongr (a b : Nat) (h : a = b) : Point.mk a 0 = Point.mk b 0 :=
   Point.mk.congr_simp a b h 0 0 rfl
 
+/-- A recursive inductive predicate. Lean makes `Ev.below` without a tag. -/
+inductive Ev : Nat → Prop
+  | zero : Ev 0
+  | step (n : Nat) : Ev n → Ev (n + 2)
+
+/-- Documented generated `below`: `add_decl_doc` gives it a range, and it stays generated. -/
+add_decl_doc Ev.below
+
+/-- A non-recursive predicate: Lean makes no `below` for it. -/
+inductive Flag : Nat → Prop
+  | on : Flag 0
+
+/-- A hand-written lookalike of a `below` inductive. It stays an atom and an edge. -/
+inductive Flag.below : Prop
+  | mk
+
+theorem useBelow (_h : @Ev.below (fun _ _ => True) 0 Ev.zero) (_f : Flag.below) : True :=
+  trivial
+
 /-- The dependency under the range-less `Box.rec.machine`. -/
 theorem machineTarget : True := trivial
 

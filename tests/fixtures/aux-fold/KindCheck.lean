@@ -28,6 +28,10 @@ def main : IO UInt32 := do
     ("the imported range-less Gen.Box.rec.machine is auxiliary",
       generatedKind env `Gen.Box.rec.machine == some .auxiliary),
     ("the imported Gen.Box.mk is human-written", generatedKind env `Gen.Box.mk == none),
+    ("the imported documented Gen.Ev.below is a member",
+      generatedKind env `Gen.Ev.below == some .member),
+    ("the imported hand-written Gen.Flag.below is human-written",
+      generatedKind env `Gen.Flag.below == none),
     ("the imported Gen.Point.mk is a member", generatedKind env `Gen.Point.mk == some .member)]
   let mut failed := 0
   for (name, ok) in checks do
