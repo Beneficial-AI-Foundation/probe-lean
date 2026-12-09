@@ -74,6 +74,13 @@ private def matcherChildKind (env : Environment) (n : Name) : Option GeneratedKi
     else none
   | _ => none
 
+/-- The declarations that the `coinductive` command adds under a coinductive predicate
+    `P`, next to its flat inductive `P._functor` (`Lean.Elab.Coinductive`): the
+    eliminator `P.casesOn` and the unfolding theorem `P.functor_unfold`. Lean keeps no
+    other record of them. -/
+private def isCoinductiveCompanionName (s : String) : Bool :=
+  s == "casesOn" || s == "functor_unfold"
+
 /-- For a private name `_private.M.0.x`, `env` with main module `M`; otherwise `env`.
     Lean builds a private name that it reserves, such as the private method-spec
     theorem `_private.M.0.inst.beq_spec` (`Lean.Meta.mkSpecTheoremName`) or the
@@ -130,8 +137,10 @@ range (`declRangeExt`):
    a safe definition (`Lean.Meta.declFromEqLikeName`).
 6. Any other reserved name (`Lean.isReservedName`): a name that Lean realizes on
    demand, such as `congr_simp`, `hcongr_N`, `induct` and `fun_cases`.
-7. A constructor lemma under a constructor, or a companion under an inductive type
-   (`ctorLemmaNames`, `isInductiveCompanionName`).
+7. A constructor lemma under a constructor, a companion under an inductive type
+   (`ctorLemmaNames`, `isInductiveCompanionName`), or `casesOn` or `functor_unfold`
+   under a coinductive predicate `P`, which has a flat inductive `P._functor`
+   (`isCoinductiveCompanionName`).
 
 Rules 5 and 6 run on the name as stored, with `M` as the main module for a private
 name `_private.M.0.foo` (`envOfPrivate`), and on its user-facing name. A private
@@ -154,7 +163,9 @@ private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKi
     match n with
     | .str p s =>
       if (ctorLemmaNames.contains s && env.find? p matches some (.ctorInfo _)) ||
-         (isInductiveCompanionName s && env.find? p matches some (.inductInfo _)) then
+         (isInductiveCompanionName s && env.find? p matches some (.inductInfo _)) ||
+         (isCoinductiveCompanionName s && env.find? (p ++ `_functor) matches some (.inductInfo _))
+      then
         some .member
       else none
     | _ => none
