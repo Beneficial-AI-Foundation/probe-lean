@@ -207,8 +207,8 @@ def ctorTypesOf (env : Environment) : ConstantInfo → Array Expr
 constants they use, other than the inductive itself, are term dependencies, like a
 definition's body: `inductive Matches (p : Prop) | keep : Kept p → Matches p` depends on `Kept`.
 Without them a consumer that copies an inductive by its dependencies misses the
-types its constructors mention. They stay out of `typeDeps`, so `computeSpecs`
-sees exactly what a signature mentions. -/
+types its constructors mention. They stay out of `typeDeps`. `computeSpecs` reads
+the dependencies of theorems only, so these edges do not change `specs`. -/
 def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[]) : DependencyInfo :=
   let type := info.type
   let value := valueOf info
