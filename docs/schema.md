@@ -453,8 +453,8 @@ invariant. The copies in `ProbeLean/Analysis.lean` and `tools/audit/compare-extr
 > arrays, and never changes the atom set.
 
 A recovered edge always lands in `term-dependencies`, also for an auxiliary in the type. Folded
-entries are indirect: `term-dependencies` holds what the body names plus what the declaration
-reaches through auxiliaries. Use `dependencies` for reachability and `type-dependencies` as the
+entries are indirect: `term-dependencies` holds what the body names (for an inductive type, what
+its constructor signatures name) plus what the declaration reaches through auxiliaries. Use `dependencies` for reachability and `type-dependencies` as the
 exact signature.
 
 The fold traverses two classes of value-bearing (`def`, `theorem`, `opaque`) constants. The first

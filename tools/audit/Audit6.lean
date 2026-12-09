@@ -156,7 +156,13 @@ def main (args : List String) : IO Unit := do
     | _ => pure ()
     unless (declRangeExt.find? env name).isSome do continue
     let typeRaw := ci.type.getUsedConstants
-    let valRaw := (valueOf ci).elim #[] Expr.getUsedConstants
+    -- An inductive has no value: its constructor signatures are its term
+    -- occurrences, as in `ctorTypesOf` and `getDependencies`.
+    let valRaw := match ci with
+      | .inductInfo v =>
+        (v.ctors.toArray.flatMap fun k =>
+          (env.find? k).elim #[] (·.type.getUsedConstants)).filter (· != name)
+      | _ => (valueOf ci).elim #[] Expr.getUsedConstants
     -- Every recovered edge is a term edge: `type-dependencies` is left exactly
     -- as `partitionDeps` produced it, so the fold cannot perturb `specs`.
     let directTerm := valRaw.filter fun d => !isInternalName d && c.isProject d
