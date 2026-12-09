@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `isInternalName` matches whole name components, not substrings. A component is a generated helper only if it is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. This rule no longer drops these names. A name that another rule of `isInternalName` matches, for example the suffix `.mk`, is still dropped.
+- `isInternalName` matches whole name components, not substrings. The substring rule becomes a component rule: it matches a component only if the component is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Components that start with `_`, such as `_proof_1`, are still internal through the other rules. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. This rule no longer drops these names. A name that another rule of `isInternalName` matches, for example the suffix `.mk`, is still dropped. The fold oracle `tools/audit/Audit6.lean` uses the same rule.
 
 ## [0.25.0] - 2026-11-27
 
