@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `isInternalName` matches whole name components, not substrings. A component is a generated helper only if it is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Before, a human-written name that contained `match_`, `proof_` or `._` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, was dropped as internal. These declarations are now atoms, with their edges.
+
 ## [0.25.0] - 2026-11-27
 
 ### Added
