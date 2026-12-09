@@ -195,14 +195,28 @@ def valueOf : ConstantInfo → Option Expr
   | .ctorInfo _   => none
   | .recInfo _    => none
 
-/-- Get the dependencies of a constant, separated into type and term -/
-def getDependencies (info : ConstantInfo) : DependencyInfo :=
+/-- The types of an inductive's constructors (empty for any other constant). An inductive
+has no value: its constructor signatures are its definition. -/
+def ctorTypesOf (env : Environment) : ConstantInfo → Array Expr
+  | .inductInfo v => v.ctors.toArray.filterMap fun c => (env.find? c).map (·.type)
+  | _ => #[]
+
+/-- Get the dependencies of a constant, separated into type and term.
+
+`ctorTypes` (from `ctorTypesOf`) are an inductive's constructor signatures. The
+constants they use, other than the inductive itself, are term dependencies, like a
+definition's body: `inductive Matches | keep : Kept p → Matches p` depends on `Kept`.
+Without them a consumer that copies an inductive by its dependencies misses the
+types its constructors mention. They stay out of `typeDeps`, so `computeSpecs`
+sees exactly what a signature mentions. -/
+def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[]) : DependencyInfo :=
   let type := info.type
   let value := valueOf info
   let typeConsts := type.getUsedConstants
-  let valueConsts := match value with
+  let ctorConsts := (ctorTypes.flatMap (·.getUsedConstants)).filter (· != info.name)
+  let valueConsts := (match value with
     | some v => v.getUsedConstants
-    | none => #[]
+    | none => #[]) ++ ctorConsts |>.toList.eraseDups.toArray
   let all := (typeConsts ++ valueConsts).toList.eraseDups.toArray
   let sortByName (arr : Array Name) := arr.qsort fun a b => a.toString < b.toString
   { typeDeps := sortByName typeConsts, termDeps := sortByName valueConsts, all := sortByName all }
@@ -419,7 +433,7 @@ def analyzeDecl (env : Environment) (modNames : Array Name) (name : Name) (info 
   let displayName := getDisplayName name
   let moduleName := moduleNameOf modNames env name |>.getD .anonymous
   let kind := getDeclKind env name info
-  let deps := getDependencies info
+  let deps := getDependencies info (ctorTypesOf env info)
   let sourceInfo := getDeclSourceLoc env name
   { name, displayName, moduleName, kind,
     dependencies := deps.all,
@@ -620,7 +634,7 @@ def mergedDeclInfo (env : Environment) (modNames : Array Name) (selFilter : Proj
       some (base.moduleName, rangeIn base.moduleName)
     else versions.findSome? fun (m, _) =>
       if isSelected m then (rangeIn m).map fun r => (m, some r) else none
-  let deps := versions.map (getDependencies ·.2)
+  let deps := versions.map fun (_, ci) => getDependencies ci (ctorTypesOf env ci)
   let typeDependencies := sortDedupNames (deps.flatMap (·.typeDeps))
   let termDependencies := sortDedupNames (deps.flatMap (·.termDeps))
   return { base with moduleName, sourceInfo, typeDependencies, termDependencies,

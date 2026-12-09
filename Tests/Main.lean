@@ -2968,6 +2968,26 @@ def testValueOfAndProofDeps (result : TestResult) : IO TestResult := do
   result ← test "opaque term dependencies are not empty" (!opaqDeps.termDeps.isEmpty) result
   result ← test "opaque body constant is a term dependency"
     (opaqDeps.termDeps.contains `Test.helperLemma) result
+
+  IO.println ""
+  IO.println "Testing getDependencies follows an inductive's constructor signatures..."
+  -- `inductive Test.Matches : Prop | keep : Test.Kept → Test.Matches`: the shape of
+  -- leangrep's `Matches → Kept` edge the index used to drop.
+  let matchesC := Lean.mkConst `Test.Matches
+  let ind : Lean.ConstantInfo := .inductInfo
+    { name := `Test.Matches, levelParams := [], type := .sort 0, numParams := 0,
+      numIndices := 0, all := [`Test.Matches], ctors := [`Test.Matches.keep],
+      numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+  let keepType := Lean.mkForall `k .default (Lean.mkConst `Test.Kept) matchesC
+  let indDeps := getDependencies ind #[keepType]
+  result ← test "constructor argument type is a term dependency"
+    (indDeps.termDeps.contains `Test.Kept) result
+  result ← test "constructor argument type is NOT a type dependency"
+    (!indDeps.typeDeps.contains `Test.Kept) result
+  result ← test "the inductive is not its own dependency"
+    (!indDeps.all.contains `Test.Matches) result
+  result ← test "without constructor types the edge is absent (the old behaviour)"
+    (!(getDependencies ind).all.contains `Test.Kept) result
   return result
 
 /-- `computeSpecs` must read `typeDependencies`, not the union: a theorem specifies
