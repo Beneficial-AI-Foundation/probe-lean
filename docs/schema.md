@@ -259,7 +259,8 @@ string (see [Code-name format](#code-name-format)) can therefore both appear. Th
 and silent, and `tools/audit/compare-extract.py` reports it as a diagnostic.
 
 An inductive type has no body. Its constructor signatures are its definition, so the names that
-they mention are term edges, not type edges. `specs` and `primary-spec` come from the
+they mention are term edges. They add nothing to `type-dependencies`. A name that the inductive's
+own type also mentions, such as an index type, is in both arrays. `specs` and `primary-spec` come from the
 dependencies of theorems only, so these edges of an inductive type do not change either field.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
