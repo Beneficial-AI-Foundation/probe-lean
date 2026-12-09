@@ -205,7 +205,7 @@ def ctorTypesOf (env : Environment) : ConstantInfo → Array Expr
 
 `ctorTypes` (from `ctorTypesOf`) are an inductive's constructor signatures. The
 constants they use, other than the inductive itself, are term dependencies, like a
-definition's body: `inductive Matches | keep : Kept p → Matches p` depends on `Kept`.
+definition's body: `inductive Matches (p : Prop) | keep : Kept p → Matches p` depends on `Kept`.
 Without them a consumer that copies an inductive by its dependencies misses the
 types its constructors mention. They stay out of `typeDeps`, so `computeSpecs`
 sees exactly what a signature mentions. -/
