@@ -201,6 +201,51 @@ def ctorTypesOf (env : Environment) : ConstantInfo → Array Expr
   | .inductInfo v => v.ctors.toArray.filterMap fun c => (env.find? c).map (·.type)
   | _ => #[]
 
+/-- The source body and the block that Lean stores for the equation lemmas of a
+recursive definition: `EqnInfo.value` and `EqnInfo.declNames` of the well-founded,
+structural or `partial_fixpoint` store. `declNames` are the functions of the
+recursive block (the SCC of a `mutual` block that Lean compiles together, `where` and
+`let rec` helpers included), the definition itself among them.
+
+`MapDeclarationExtension.find?` reads the entries of the declaring module by binary
+search. probe-lean imports with `loadExts := false`, so the state of an imported
+extension is empty and the entries are the only source (see `isRegisteredInstance`).
+probe-lean imports at `OLeanLevel.private`, where the entries also hold the
+definitions that a `module` file does not expose. A constant elaborated in the
+current file (unit tests) is read from the state.
+
+Lean registers an entry for each function of a recursive definition or `mutual`
+block, also for a block of one function, but none for a theorem or a definition of
+a `Prop` (`registerEqnsInfo`). `partial def` has no entry. -/
+def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Name) :=
+  (Elab.WF.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
+  (Elab.Structural.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
+  (Elab.PartialFixpoint.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames))
+
+/-- The other functions of the recursive block of definition `info` that its stored
+source body calls (`storedEqnInfoOf`). Empty for any other constant and for a
+definition without an entry.
+
+Lean compiles a recursive block into one hidden function (`f._mutual`, a `brecOn`
+term, `f.mutual`) that each function of the block wraps, so the compiled value of a
+function names none of the functions of the block that it calls. The stored body
+names them.
+
+Only names of the block are taken from the stored body. The rest of the body is
+not used, because the compiled value can lack a constant that the source body names:
+a `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would
+make the graph disagree with the kernel walk. The functions of a block share one
+compiled body, so the kernel walk taints all of them or none of them, and an edge
+between two of them cannot make the graph disagree with the walk. -/
+def blockCalleesOf (env : Environment) (info : ConstantInfo) : Array Name :=
+  match info with
+  | .defnInfo _ => match storedEqnInfoOf env info.name with
+    | some (body, block) =>
+      if block.size ≤ 1 then #[]
+      else body.getUsedConstants.filter fun c => c != info.name && block.contains c
+    | none => #[]
+  | _ => #[]
+
 /-- Get the dependencies of a constant, separated into type and term.
 
 `ctorTypes` (from `ctorTypesOf`) are an inductive's constructor signatures. The
@@ -208,19 +253,27 @@ constants they use, other than the inductive itself, are term dependencies, like
 definition's body: `inductive Matches (p : Prop) | keep : Kept p → Matches p` depends on `Kept`.
 Without them a consumer that copies an inductive by its dependencies misses the
 types its constructors mention. They stay out of `typeDeps`. `computeSpecs` reads
-the dependencies of theorems only, so these edges do not change `specs`. -/
-def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[]) : DependencyInfo :=
+the dependencies of theorems only, so these edges do not change `specs`.
+
+`blockCallees` (from `blockCalleesOf`) are the functions of a recursive block that
+a definition calls, which its compiled value does not name (issue #172). They are
+added to the term dependencies, and nothing is removed: the stored source body lacks
+the termination proof, whose lemmas the kernel checks, and the kernel walk that
+decides `verification-status` reads the compiled value. -/
+def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[])
+    (blockCallees : Array Name := #[]) : DependencyInfo :=
   let type := info.type
   let value := valueOf info
   let typeConsts := type.getUsedConstants
   let ctorConsts := (ctorTypes.flatMap (·.getUsedConstants)).filter (· != info.name)
+  let extraConsts := ctorConsts ++ blockCallees
   let valueConsts := match value with
     | some v => v.getUsedConstants
     | none => #[]
-  -- `getUsedConstants` returns each name once. Only the constructor types of an
-  -- inductive can repeat a name, so only they need the quadratic `eraseDups`.
-  let valueConsts := if ctorConsts.isEmpty then valueConsts
-    else (valueConsts ++ ctorConsts).toList.eraseDups.toArray
+  -- `getUsedConstants` returns each name once. Only the added constants can repeat
+  -- a name, so only they need the quadratic `eraseDups`.
+  let valueConsts := if extraConsts.isEmpty then valueConsts
+    else (valueConsts ++ extraConsts).toList.eraseDups.toArray
   let all := (typeConsts ++ valueConsts).toList.eraseDups.toArray
   let sortByName (arr : Array Name) := arr.qsort fun a b => a.toString < b.toString
   { typeDeps := sortByName typeConsts, termDeps := sortByName valueConsts, all := sortByName all }
@@ -437,7 +490,7 @@ def analyzeDecl (env : Environment) (modNames : Array Name) (name : Name) (info 
   let displayName := getDisplayName name
   let moduleName := moduleNameOf modNames env name |>.getD .anonymous
   let kind := getDeclKind env name info
-  let deps := getDependencies info (ctorTypesOf env info)
+  let deps := getDependencies info (ctorTypesOf env info) (blockCalleesOf env info)
   let sourceInfo := getDeclSourceLoc env name
   { name, displayName, moduleName, kind,
     dependencies := deps.all,
@@ -638,7 +691,11 @@ def mergedDeclInfo (env : Environment) (modNames : Array Name) (selFilter : Proj
       some (base.moduleName, rangeIn base.moduleName)
     else versions.findSome? fun (m, _) =>
       if isSelected m then (rangeIn m).map fun r => (m, some r) else none
-  let deps := versions.map fun (_, ci) => getDependencies ci (ctorTypesOf env ci)
+  -- `blockCalleesOf` adds nothing to a version that is not a definition. The
+  -- co-import check rejects two definitions of one name, so in practice no
+  -- version adds anything here.
+  let deps := versions.map fun (_, ci) =>
+    getDependencies ci (ctorTypesOf env ci) (blockCalleesOf env ci)
   let typeDependencies := sortDedupNames (deps.flatMap (·.typeDeps))
   let termDependencies := sortDedupNames (deps.flatMap (·.termDeps))
   return { base with moduleName, sourceInfo, typeDependencies, termDependencies,

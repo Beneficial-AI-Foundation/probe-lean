@@ -80,6 +80,25 @@ def isMutualName (n : Name) : Bool := match n with
   | .str _ "mutual" => true
   | _ => false
 
+/-- Precondition for recursive `mutual` blocks (issue #172, `Demo/Mutual.lean`): the
+compiled code does not name the other function of the block. Without this the output
+checks below pass without testing anything. -/
+def checkMutualPrecondition (fs : Failures) (env : Environment) : IO Unit := do
+  IO.println "Precondition: compiled mutual blocks do not name the other function"
+  for (host, sibling) in [(`wfEven, `wfOdd), (`wfOdd, `wfEven), (`stEven, `stOdd),
+      (`treeSize, `forestSize), (`lrA, `lrB), (`lrB.aux, `lrA), (`fpEv, `fpOd),
+      (`ppEven, `ppOdd), (`modEven, `modOdd)] do
+    check fs s!"compiled {host} does not name {sibling}"
+      (!((env.find? host).elim #[] usedConsts).contains sibling)
+  check fs "compiled wfHalf names its termination proof, not mutHalf_lt"
+    (let c := (env.find? `wfHalf).elim #[] usedConsts
+     !c.contains `mutHalf_lt && c.any looksAuxiliary)
+  -- `@[wf_preprocess] mutIgnore_bad` removes `mutBad` from the compiled code only.
+  check fs "the compiled ppEven block does not reach mutBad"
+    (!((env.find? `ppEven._mutual).elim #[] usedConsts).contains `mutBad)
+  check fs "the stored source body of ppEven names mutBad"
+    ((Elab.WF.eqnInfoExt.find? env `ppEven).any (·.value.getUsedConstants.contains `mutBad))
+
 /-- Precondition for the generated `partial_fixpoint` bodies (issue #135,
 `Demo/Fixpoint.lean`). If Lean stops creating `.mutual` constants for these shapes,
 the output checks below pass without testing anything. -/
@@ -143,6 +162,7 @@ def checkPrecondition (fs : Failures) : IO Unit := do
     check fs "cleanUse's auxiliary does not reach sorried_bound"
       (!direct.any fun d => looksAuxiliary d && reachesViaAux env {} d)
   checkFixpointPrecondition fs env
+  checkMutualPrecondition fs env
 
 /-- The extract artifact under `.verilib/probes/`, and only if there is exactly
 one. The filename embeds the git commit (`lean_demo_<sha>.json`), so a leftover
@@ -217,6 +237,41 @@ def checkFixpointOutput (fs : Failures) (data : Json) : IO Unit := do
   check fs "user_mutual_some lists Demo.User.mutual"
     ((depsOf data "probe:user_mutual_some" "dependencies").contains "probe:Demo.User.mutual")
 
+/-- Output checks for recursive `mutual` blocks (issue #172): each function lists the
+functions of the block that it calls, from the stored source body. Nothing is lost. -/
+def checkMutualOutput (fs : Failures) (data : Json) : IO Unit := do
+  IO.println ""
+  IO.println "Extract output: functions of a recursive block list the ones they call"
+  for (host, callee) in [("wfEven", "wfOdd"), ("wfOdd", "wfEven"), ("stEven", "stOdd"),
+      ("stOdd", "stEven"), ("treeSize", "forestSize"), ("forestSize", "treeSize"),
+      ("lrA", "lrB"), ("lrB", "lrB.aux"), ("lrB.aux", "lrA"), ("fpEv", "fpOd"),
+      ("fpOd", "fpEv"), ("ppEven", "ppOdd"), ("modEven", "modOdd"), ("modOdd", "modEven")] do
+    let term := depsOf data s!"probe:{host}" "term-dependencies"
+    check fs s!"{host} lists {callee} in term-dependencies" (term.contains s!"probe:{callee}")
+    check fs s!"{host} lists {callee} in dependencies"
+      ((depsOf data s!"probe:{host}" "dependencies").contains s!"probe:{callee}")
+    check fs s!"{host} has no {callee} in type-dependencies"
+      (!(depsOf data s!"probe:{host}" "type-dependencies").contains s!"probe:{callee}")
+  -- The block-wide edges from the fold stay: nothing is removed.
+  check fs "wfEven keeps mutLeafB, which only wfOdd calls"
+    ((depsOf data "probe:wfEven" "term-dependencies").contains "probe:mutLeafB")
+  check fs "wfHalf keeps mutHalf_lt, which only its termination proof uses"
+    ((depsOf data "probe:wfHalf" "term-dependencies").contains "probe:mutHalf_lt")
+  for host in ["wfHalf", "forestSize", "whereOuter.go"] do
+    check fs s!"{host} does not list itself"
+      (!(depsOf data s!"probe:{host}" "dependencies").contains s!"probe:{host}")
+  check fs "the non-recursive whereOuter lists whereOuter.go"
+    ((depsOf data "probe:whereOuter" "term-dependencies").contains "probe:whereOuter.go")
+  -- Only the names of the block come from the stored body: no edge to what the
+  -- compiled code does not reach.
+  for dep in ["mutBad", "mutIgnore"] do
+    check fs s!"ppEven does not list {dep}"
+      (!(depsOf data "probe:ppEven" "dependencies").contains s!"probe:{dep}")
+  check fs "mutBad is unverified" (statusOf data "probe:mutBad" == some "unverified")
+  for host in ["wfEven", "stEven", "treeSize", "lrA", "wfHalf", "ppEven", "modEven"] do
+    check fs s!"{host} is transitively-verified"
+      (statusOf data s!"probe:{host}" == some "transitively-verified")
+
 def checkExtractOutput (fs : Failures) : IO Unit := do
   IO.println ""
   IO.println "Extract output: the recovered edge and its status consequence"
@@ -251,6 +306,7 @@ def checkExtractOutput (fs : Failures) : IO Unit := do
   check fs "sorried_bound is unverified"
     (statusOf data "probe:sorried_bound" == some "unverified")
   checkFixpointOutput fs data
+  checkMutualOutput fs data
   -- `kind` from imported extension entries (issue #111, `Demo/Kinds.lean`), and
   -- Prop-valued projections, which Lean compiles as theorems (issue #115).
   for (atom, kind) in [("probe:Foo", "class"), ("probe:fooNat", "instance"),

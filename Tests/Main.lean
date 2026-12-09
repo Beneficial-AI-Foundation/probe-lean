@@ -5123,6 +5123,146 @@ def testIsProtectedJson (result : TestResult) : IO TestResult := do
       | .ok _ => false | .error _ => true) result
   return result
 
+-- ============================================================
+-- Stored source bodies of recursive definitions (issue #172)
+--
+-- Lean compiles a recursive `mutual` block into one hidden function, so the
+-- compiled value of a function names no other function of the block. The
+-- source body that Lean stores for the equation lemmas names them. The checks
+-- run against this file's own environment (no module index: the extension state).
+-- ============================================================
+
+namespace RecBodyEnv
+
+def leafA (n : Nat) : Nat := n + 1
+def leafB (n : Nat) : Nat := n + 2
+
+mutual
+def wfEven : Nat → Bool
+  | 0 => leafA 0 == 1
+  | n + 1 => wfOdd n
+termination_by n => n
+def wfOdd : Nat → Bool
+  | 0 => leafB 0 == 2
+  | n + 1 => wfEven n
+termination_by n => n
+end
+
+mutual
+def stEven : Nat → Nat
+  | 0 => leafA 0
+  | n + 1 => stOdd n
+termination_by structural n => n
+def stOdd : Nat → Nat
+  | 0 => leafB 0
+  | n + 1 => stEven n
+termination_by structural n => n
+end
+
+theorem half_lt (n : Nat) (h : ¬n = 0) : n / 2 < n := by omega
+
+/-- The termination proof uses `half_lt`. The stored body does not name it. -/
+def wfHalf (n : Nat) : Nat :=
+  if n = 0 then leafA 0 else wfHalf (n / 2) + 1
+termination_by n
+decreasing_by exact half_lt n (by assumption)
+
+theorem stEven_zero : stEven 0 = leafA 0 := rfl
+
+def ppDrop : Nat := 0
+def ppIgnore (_ : Nat) (x : Nat) : Nat := x
+
+/-- Removes `ppDrop` from the compiled code. The stored source body keeps it. -/
+@[wf_preprocess] theorem ppIgnore_drop (x : Nat) : ppIgnore ppDrop x = x := rfl
+
+mutual
+def ppEven : Nat → Nat
+  | 0 => 0
+  | n + 1 => ppIgnore ppDrop (ppOdd n)
+termination_by n => n
+def ppOdd : Nat → Nat
+  | 0 => 1
+  | n + 1 => ppEven n
+termination_by n => n
+end
+
+end RecBodyEnv
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let info (n : Name) : ConstantInfo := (env.find? n).get!
+  let compiled (n : Name) : Array Name := ((info n).value?.map (·.getUsedConstants)).getD #[]
+  let term (n : Name) := (analyzeDecl env #[] n (info n)).termDependencies
+  let wfOdd := `RecBodyEnv.wfOdd
+  let stOdd := `RecBodyEnv.stOdd
+  let half := `RecBodyEnv.wfHalf
+  let sel : ProjectFilter := { moduleIdxs := {}, names := ({} : Std.HashSet Name).insert `RecBodyEnv.wfEven }
+  let merged := mergedDeclInfo env #[] sel `RecBodyEnv.wfEven (info `RecBodyEnv.wfEven)
+    #[(`Tests.Main, info `RecBodyEnv.wfEven)] (rangeIn := fun _ => some { linesStart := 1, linesEnd := 1 })
+  let checks : Array (String × Bool) := #[
+    ("precondition: the compiled wfEven does not name wfOdd",
+      !(compiled `RecBodyEnv.wfEven).contains wfOdd),
+    ("precondition: the compiled stEven does not name stOdd",
+      !(compiled `RecBodyEnv.stEven).contains stOdd),
+    ("precondition: the compiled wfHalf does not name half_lt directly",
+      !(compiled half).contains `RecBodyEnv.half_lt),
+    ("well-founded block: wfEven lists wfOdd", (term `RecBodyEnv.wfEven).contains wfOdd),
+    ("well-founded block: wfOdd lists wfEven", (term wfOdd).contains `RecBodyEnv.wfEven),
+    ("structural block: stEven lists stOdd", (term `RecBodyEnv.stEven).contains stOdd),
+    ("structural block: stOdd lists stEven", (term stOdd).contains `RecBodyEnv.stEven),
+    ("no self edge: wfHalf does not list itself", !(term half).contains half),
+    ("add only: wfHalf keeps every compiled constant",
+      (compiled half).all (term half).contains),
+    ("add only: wfEven keeps the hidden function it calls",
+      (compiled `RecBodyEnv.wfEven).all (term `RecBodyEnv.wfEven).contains),
+    ("blockCalleesOf is empty for a non-recursive def",
+      (blockCalleesOf env (info `RecBodyEnv.leafA)).isEmpty),
+    ("blockCalleesOf is empty for a theorem",
+      (blockCalleesOf env (info `RecBodyEnv.stEven_zero)).isEmpty),
+    ("blockCalleesOf is empty for a recursive function alone in its block",
+      (blockCalleesOf env (info half)).isEmpty),
+    ("blockCalleesOf takes only names of the block: wfEven gets [wfOdd]",
+      blockCalleesOf env (info `RecBodyEnv.wfEven) == #[wfOdd]),
+    ("precondition: the stored body of ppEven names ppDrop",
+      (storedEqnInfoOf env `RecBodyEnv.ppEven).any (·.1.getUsedConstants.contains `RecBodyEnv.ppDrop)),
+    ("precondition: the compiled ppEven block does not name ppDrop",
+      !(compiled `RecBodyEnv.ppEven._mutual).contains `RecBodyEnv.ppDrop),
+    ("wf_preprocess: ppEven does not list ppDrop, which only the stored body names",
+      !(term `RecBodyEnv.ppEven).contains `RecBodyEnv.ppDrop),
+    ("wf_preprocess: ppEven lists ppOdd", (term `RecBodyEnv.ppEven).contains `RecBodyEnv.ppOdd),
+    ("type-dependencies do not gain the sibling",
+      !(analyzeDecl env #[] wfOdd (info wfOdd)).typeDependencies.contains `RecBodyEnv.wfEven),
+    ("mergedDeclInfo: wfEven lists wfOdd",
+      merged.any (·.termDependencies.contains wfOdd)),
+    ("mergedDeclInfo: wfOdd is in dependencies", merged.any (·.dependencies.contains wfOdd))]
+  let items ← checks.mapM fun (nm, ok) => `(($(quote nm), $(quote ok)))
+  elabCommand (← `(def $(mkIdent `recBodyEnvChecks) : Array (String × Bool) :=
+    #[$items,*]))
+
+/-- A function of a recursive block lists the functions of the block that its stored
+source body calls, and nothing else from that body. -/
+def testRecursiveBodyDeps (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing getDependencies adds the functions of a recursive block that a definition calls..."
+  let defn : Lean.ConstantInfo := .defnInfo
+    { name := `Test.f, levelParams := [], type := Lean.mkConst `Nat,
+      value := Lean.mkConst `Test.hidden, hints := .abbrev, safety := .safe, all := [`Test.f] }
+  let deps := getDependencies defn #[] #[`Test.g, `Test.hidden]
+  result ← test "a block callee is a term dependency" (deps.termDeps.contains `Test.g) result
+  result ← test "a block callee is not a type dependency"
+    (!deps.typeDeps.contains `Test.g) result
+  result ← test "the compiled constant stays" (deps.termDeps.contains `Test.hidden) result
+  result ← test "a constant in both lists appears once"
+    ((deps.termDeps.filter (· == `Test.hidden)).size == 1) result
+  -- Guard against the environment-backed block silently vanishing.
+  result ← test "stored-body environment checks were generated"
+    (recBodyEnvChecks.size == 21) result
+  for (name, ok) in recBodyEnvChecks do
+    result ← test name ok result
+  return result
+
 /-- Part A of the suite. `main` calls four suites so no `do` block grows past
     the elaborator's comfortable nesting depth (see CLAUDE.md, "Elaboration
     depth"): the single 80-bind chain hit `maxRecDepth`. -/
@@ -6265,6 +6405,7 @@ def runSuiteI (result : TestResult) : IO TestResult := do
   result ← testPrimarySpecDocMarkerPlacement result
   result ← testPrimarySpecDocMarkerPunctuation result
   result ← testPrimarySpecDocMarkerNegative result
+  result ← testRecursiveBodyDeps result
   return result
 
 def main : IO UInt32 := do

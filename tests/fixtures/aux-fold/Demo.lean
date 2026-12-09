@@ -6,3 +6,5 @@ import Demo.Exec
 import Demo.Kinds
 import Demo.StmtTaint
 import Demo.Fixpoint
+import Demo.Mutual
+import Demo.MutualModule

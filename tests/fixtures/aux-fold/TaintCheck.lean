@@ -532,9 +532,20 @@ def checkAxiomsReport (fs : Failures) (path : String) (helperHasRange ownSorryDi
   check fs "ownSorry is listed with the toolchain's carrier shape"
     (if ownSorryDirect then has "  ownSorry [direct]" && !has "  ownSorry._proof_1 [direct] [not emitted]"
      else has "  ownSorry" && has "  ownSorry._proof_1 [direct] [not emitted]")
+  -- `Demo/Mutual.lean` (issue #172): `mutBad` and the preprocessing lemma that names it
+  -- are tainted, and so are the generated helpers of `ppEven`'s block that use the lemma
+  -- (`_unsafe_rec`, `eq_def`; which ones exist depends on the toolchain). The block's
+  -- functions are clean: the compiled code does not reach `mutBad`.
+  check fs "mutBad is listed as direct and the preprocessing lemma is listed"
+    (has "  mutBad [direct]" && has "  mutIgnore_bad")
+  check fs "ppEven and ppOdd are not listed"
+    (!has "  ppEven" && !has "  ppOdd")
+  let mutualHelpers := lines.filter fun l => l.startsWith "  ppEven." || l.startsWith "  ppOdd."
+  check fs "every listed helper of ppEven's block is not emitted"
+    (mutualHelpers.all (·.endsWith " [not emitted]"))
   -- 24 constants before `ownSorry`; it adds itself, plus its auxiliary when abstracted.
-  -- `Demo.StmtTaint` adds 5.
-  let expectedTainted := 29 + (if ownSorryDirect then 1 else 2)
+  -- `Demo.StmtTaint` adds 5, `Demo.Mutual` 2 plus the helpers of `ppEven`'s block.
+  let expectedTainted := 31 + mutualHelpers.size + (if ownSorryDirect then 1 else 2)
   check fs "the count line matches"
     (allLines.contains s!"{expectedTainted} constant(s) rest on an unexcused project sorry:")
   check fs s!"the tainted section lists exactly {expectedTainted} constants" (lines.size == expectedTainted)

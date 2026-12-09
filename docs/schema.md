@@ -223,7 +223,7 @@ where the value comes from: auto (computed from the environment), config
 | `language` | string | auto | Always `"lean"`. |
 | `dependencies` | array | auto | The union of `type-dependencies` and `term-dependencies`. See [Dependency arrays](#dependency-arrays). |
 | `type-dependencies` | array | auto | `probe:` names inside the module filter that the type signature mentions. Folding never adds here. |
-| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
+| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. For a function of a recursive block, also the functions of the block that it calls, see [Dependency arrays](#dependency-arrays). See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
 | `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
@@ -263,6 +263,35 @@ they mention are term edges. They add nothing to `type-dependencies`. A name tha
 own type also mentions, such as an index type, is both a type and a term edge: in
 `type-dependencies` and `term-dependencies`, or in both `*-external` arrays for an external name. `specs` and `primary-spec` come from the
 dependencies of theorems only, so these edges of an inductive type do not change either field.
+
+A function of a recursive block also has a term edge to each function of the block that it
+calls (issue #172). Lean compiles a recursive definition, and a recursive `mutual` block, into
+one hidden function that each function of the block wraps: `f._mutual` for well-founded
+recursion, a `brecOn` term for structural recursion, `f.mutual` for `partial_fixpoint`. A call
+from one function of the block to another is then not in the compiled value, and the fold
+through the hidden function gives each function the callees of the whole block, but not the
+functions of the block. Lean stores the source body of each function for its equation lemmas,
+with the list of the functions of the block (`EqnInfo.value` and `EqnInfo.declNames` in
+`Lean.Elab.WF.eqnInfoExt`, `Lean.Elab.Structural.eqnInfoExt` and
+`Lean.Elab.PartialFixpoint.eqnInfoExt`). `extract` adds the functions of the block that the
+stored body names, except the function itself. A `where` or `let rec` helper that is part of the
+recursion is a function of the block.
+
+Only these names come from the stored body, and nothing is removed:
+
+- The compiled value can lack a constant that the source body names, because a
+  `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would make the graph
+  disagree with the kernel walk.
+- The functions of a block share one compiled body, so the kernel walk taints all of them or
+  none of them. An edge between two of them cannot make the graph disagree with the walk.
+- The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
+  dependencies that the kernel checks, and they stay.
+
+So the dependencies of a function in a block still include the callees of the other functions of
+the block. Lean stores no body for a theorem, for a definition whose type is a proposition, or
+for a `partial def`. A `partial def` is an `opaque` constant whose value does not call the real
+implementation, so it lists none of its callees. The fold does not read stored bodies: a
+recursive block that is not emitted (no declaration range) adds no edge between its functions.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the
