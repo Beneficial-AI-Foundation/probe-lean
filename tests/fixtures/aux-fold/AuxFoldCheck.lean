@@ -149,6 +149,10 @@ def checkGeneratedPrecondition (fs : Failures) (env : Environment) : IO Unit := 
     (uses `Gen.pickMatchEq privEq)
   check fs "Gen.useCongr references Gen.Point.mk.congr_simp"
     (uses `Gen.useCongr `Gen.Point.mk.congr_simp)
+  check fs "Gen.Ev.below and Gen.Flag.below have a declaration range"
+    ((declRangeExt.find? env `Gen.Ev.below).isSome && (declRangeExt.find? env `Gen.Flag.below).isSome)
+  check fs "Gen.useBelow references Gen.Ev.below and Gen.Flag.below"
+    (uses `Gen.useBelow `Gen.Ev.below && uses `Gen.useBelow `Gen.Flag.below)
   check fs "Gen.Box.rec.machine has no declaration range and refers to Gen.machineTarget"
     ((declRangeExt.find? env `Gen.Box.rec.machine).isNone &&
      uses `Gen.Box.rec.machine `Gen.machineTarget && uses `Gen.useMachine `Gen.Box.rec.machine)
@@ -360,6 +364,13 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
   check fs "the private matcher equation is not an atom" (data.getObjVal? privEq).toOption.isNone
   check fs "Gen.useMachine reaches Gen.machineTarget through the range-less Box.rec.machine"
     (depsOf data "probe:Gen.useMachine" "dependencies" == #["probe:Gen.machineTarget"])
+  check fs "the documented Gen.Ev.below is not an atom"
+    (data.getObjVal? "probe:Gen.Ev.below").toOption.isNone
+  check fs "the hand-written Gen.Flag.below is an atom of kind inductive"
+    (kindOf data "probe:Gen.Flag.below" == some "inductive")
+  check fs "Gen.useBelow lists Gen.Flag.below and not Gen.Ev.below"
+    (let deps := depsOf data "probe:Gen.useBelow" "dependencies"
+     deps.contains "probe:Gen.Flag.below" && !deps.contains "probe:Gen.Ev.below")
   check fs "Gen.Box.rec.machine is not an atom"
     (data.getObjVal? "probe:Gen.Box.rec.machine").toOption.isNone
   check fs "Gen.useCongr reaches Gen.Point through the folded congr_simp"

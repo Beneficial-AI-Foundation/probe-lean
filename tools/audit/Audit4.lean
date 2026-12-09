@@ -130,6 +130,33 @@ private def isInductiveCompanionName (s : String) : Bool :=
     rule does not reach it. -/
 private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
 
+/-- Whether `n` is the `below` inductive or the `brecOn` theorem that Lean makes for
+    a recursive inductive predicate `T` (`Lean.Meta.IndPredBelow.mkBelow`): `T.below`
+    or `T.below_N` of kind `inductive`, or `T.brecOn` or `T.brecOn_N` of kind
+    `theorem`, where `T` is a safe, recursive inductive type whose type ends in
+    `Prop`. Lean tags neither one, but `mkBelow` makes them for exactly these `T`, and
+    a later declaration of the same name fails as already declared. So the test needs
+    no range: a repository can give `T.below` a range with `add_decl_doc T.below`. A
+    hand-written `T.below` under a non-recursive predicate stays. -/
+private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
+  match n with
+  | .str p s =>
+    let indexed (pre : String) := (s.dropPrefix? pre).any fun t => t.toString.isNat
+    let shapeOk :=
+      ((s == "below" || indexed "below_") && env.find? n matches some (.inductInfo _)) ||
+      ((s == "brecOn" || indexed "brecOn_") && env.find? n matches some (.thmInfo _))
+    shapeOk &&
+    match env.find? p with
+    | some (.inductInfo v) => v.isRec && !v.isUnsafe && endsInProp v.type
+    | _ => false
+  | _ => false
+where
+  /-- Whether the type ends in `Prop` after its binders. -/
+  endsInProp : Expr → Bool
+    | .forallE _ _ b _ => endsInProp b
+    | .sort .zero => true
+    | _ => false
+
 /-- What Lean records about `n` itself, without looking at its parent.
 
 Records that only Lean writes decide first:
@@ -143,6 +170,12 @@ Records that only Lean writes decide first:
    (`Lean.isNoConfusion`). `auxRecExt` is read directly, because
    `Lean.isAuxRecursor` also returns true for the hand-written `Eq.ndrec`.
 4. A recursor (`ConstantInfo.recInfo`).
+5. The `below` inductive or the `brecOn` theorem of a recursive inductive predicate
+   (`isIndPredBelow`).
+
+Rules 1 to 5 hold whatever the declaration range. A command such as `add_decl_doc`
+gives a generated declaration a range, so a range does not prove that a human wrote
+it.
 
 The other rules read a name that Lean reserves or gives its companions. A human can
 write some of these names where Lean made nothing: `Color.red.inj` for a nullary
@@ -174,6 +207,7 @@ private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKi
   else if isRegisteredMatcher env n then some .auxiliary
   else if auxRecExt.isTagged env n || isNoConfusion env n then some .member
   else if env.find? n matches some (.recInfo _) then some .member
+  else if isIndPredBelow env n then some .member
   else if (declRangeExt.find? env n).isSome then none
   else if let some k := matcherChildKind env n then some k
   else if both fun e m => (Meta.declFromEqLikeName e m).isSome then some .member

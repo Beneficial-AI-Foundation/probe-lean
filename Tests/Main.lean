@@ -281,6 +281,23 @@ theorem cases (n : Nat) : n = n := by
   | 0 | 1 | 2 => rfl
   | k+3 => rfl
 
+/-- A recursive inductive predicate. Lean makes `Ev.below` and `Ev.brecOn` without a tag.
+    `add_decl_doc` gives `Ev.below` a declaration range. -/
+inductive Ev : Nat → Prop
+  | zero : Ev 0
+  | step (n : Nat) : Ev n → Ev (n + 2)
+
+/-- Documented generated `below`. -/
+add_decl_doc Ev.below
+
+/-- A non-recursive predicate: Lean makes no `below` for it. -/
+inductive Flag : Nat → Prop
+  | on : Flag 0
+
+/-- A hand-written lookalike of a `below` inductive. -/
+inductive Flag.below : Prop
+  | mk
+
 /-- An enumeration type: `deriving DecidableEq` adds `Color3.ofNat` and
     `Color3.ofNat_ctorIdx` without a declaration range. -/
 inductive Color3 where
@@ -383,6 +400,13 @@ run_cmd do
         privateToUserName n == `GenFixture.secret && human n),
     ("a private declaration's matcher is auxiliary", secretMatcher.any aux),
     ("a structure's mk is a member", mem ``GenFixture.Point.mk),
+    ("a documented below of an inductive predicate has a range",
+      (declRangeExt.find? env ``GenFixture.Ev.below).isSome),
+    ("a documented below of an inductive predicate is a member", mem ``GenFixture.Ev.below),
+    ("the brecOn of an inductive predicate is a member", mem ``GenFixture.Ev.brecOn),
+    ("a constructor of a below inductive is auxiliary", aux `GenFixture.Ev.below.step),
+    ("a hand-written below under a non-recursive predicate is human-written",
+      human ``GenFixture.Flag.below),
     ("a derived enum ofNat is auxiliary", aux `GenFixture.Color3.ofNat),
     ("a derived enum ofNat_ctorIdx is auxiliary", aux `GenFixture.Color3.ofNat_ctorIdx),
     ("imported: OfNat.ofNat is human-written", human ``OfNat.ofNat),
