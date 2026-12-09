@@ -223,9 +223,9 @@ where the value comes from: auto (computed from the environment), config
 | `language` | string | auto | Always `"lean"`. |
 | `dependencies` | array | auto | The union of `type-dependencies` and `term-dependencies`. See [Dependency arrays](#dependency-arrays). |
 | `type-dependencies` | array | auto | `probe:` names inside the module filter that the type signature mentions. Folding never adds here. |
-| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
+| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
-| `term-dependencies-external` | array or absent | auto | Same for the body or proof. |
+| `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
 | `code-path` | string | auto | Source path relative to the project root. |
 | `code-text` | object or null | auto | `{ "lines-start": N, "lines-end": N }`. |
@@ -257,6 +257,12 @@ of P that the `--library` libraries own, or the `--module` selection.
 uses declaration identity (the raw Lean name). Two different raw names that print as the same
 string (see [Code-name format](#code-name-format)) can therefore both appear. This is permitted
 and silent, and `tools/audit/compare-extract.py` reports it as a diagnostic.
+
+An inductive type has no body. Its constructor signatures are its definition, so the names that
+they mention are term edges. They add nothing to `type-dependencies`. A name that the inductive's
+own type also mentions, such as an index type, is both a type and a term edge: in
+`type-dependencies` and `term-dependencies`, or in both `*-external` arrays for an external name. `specs` and `primary-spec` come from the
+dependencies of theorems only, so these edges of an inductive type do not change either field.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the
@@ -449,8 +455,8 @@ invariant. The copies in `ProbeLean/Analysis.lean` and `tools/audit/compare-extr
 > arrays, and never changes the atom set.
 
 A recovered edge always lands in `term-dependencies`, also for an auxiliary in the type. Folded
-entries are indirect: `term-dependencies` holds what the body names plus what the declaration
-reaches through auxiliaries. Use `dependencies` for reachability and `type-dependencies` as the
+entries are indirect: `term-dependencies` holds what the body names (for an inductive type, what
+its constructor signatures name) plus what the declaration reaches through auxiliaries. Use `dependencies` for reachability and `type-dependencies` as the
 exact signature.
 
 The fold traverses two classes of value-bearing (`def`, `theorem`, `opaque`) constants. The first

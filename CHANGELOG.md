@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The matcher and proof rule of `isInternalName` matches whole name components, not substrings. It matches a component only if the component is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Components that start with `_`, such as `_proof_1`, are still internal through the other rules. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. This rule no longer drops these names. A name that another rule of `isInternalName` matches, for example the suffix `.mk`, is still dropped. The copies of `isInternalName` in `tools/audit/Audit.lean`, `Audit2.lean`, `Audit4.lean`, `Audit5.lean` and `Audit6.lean` use the same rule.
+- The `term-dependencies` of an inductive type hold the names that its constructor signatures mention, except the inductive itself. Before, an inductive had only the edges of its own type: `inductive Matches | keep : Kept → Matches` had no edge to `Kept`. `term-dependencies-external` and `dependencies` change the same way. `type-dependencies` do not change. `specs` and `primary-spec` do not change, because they read only the dependencies of theorems. `verification-status` does not change, because the kernel taint pass already followed constructor types.
 
 ## [0.25.0] - 2026-11-27
 
