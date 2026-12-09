@@ -433,6 +433,10 @@ run_cmd do
       (if the toolchain has it)",
       let n := mkPrivateNameCore `Init.Data.Array.Lemmas `Array.mapM.map.eq_1
       !env.contains n || mem n),
+    ("imported: a splitter realized for another module's private matcher is auxiliary \
+      (if the toolchain has it)",
+      let n := mkPrivateNameCore `Init.Data.Array.Lemmas `Array.erase.match_1.splitter
+      !env.contains n || aux n),
     ("imported: Nat.rec is a member", mem ``Nat.rec),
     ("imported: Nat.casesOn is a member", mem ``Nat.casesOn),
     ("imported: Nat.below is a member", mem ``Nat.below),
