@@ -56,6 +56,7 @@ Limits:
 
 - `compare-extract.py` compares normalized values. To it, absent, `null` and `[]` are the same.
 - Oracle agreement shows that two implementations agree on one reading of the contract. It does not show that the contract is right.
+- The gate assumes that only the fold differs between the two artifacts. An artifact from 0.25.0 or older lacks the atoms that the component rule of `isInternalName` keeps and the constructor-signature edges of inductive types, so the gate reports them as violations. Compare two artifacts that are both from before or both from after these changes.
 - Versions before 0.24.0 print private names without their `_private.<module>.0.` prefix. Compare two artifacts of the same name format. `--oracle` needs artifacts from 0.24.0 on, because `Audit6.lean` prints the prefix.
 - Two different raw names can print as one string (`«#foo.bar»` and `«#foo».bar`). `compare-extract.py` reports a repeated name as a diagnostic and does not fail on it.
 
