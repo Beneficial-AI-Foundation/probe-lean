@@ -552,11 +552,13 @@ A declaration is generated when one of these rules holds, in this order:
 4. It has no declaration range, and its name has a form that Lean generates: an equation lemma
    of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
    demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
-   `injEq`, `sizeOf_spec`) under a constructor, or a companion (`noConfusionType`, `ctorIdx`,
-   `ctorElim`, `below_N`, ...) under an inductive type.
+   `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
+   `ctorElim`, `below_N`, ...) under an inductive type, or `casesOn` or `functor_unfold` under
+   a `coinductive` predicate.
 5. It is the constructor `mk` of a structure.
-6. It has no declaration range, and a parent name is a generated declaration
-   (`X.match_1.splitter`, `Nat.brecOn.go`).
+6. It has no declaration range, and a parent name is a generated declaration by rules 1 to 4
+   (`X.match_1.splitter`, `Nat.brecOn.go`). The `mk` of a structure does not count as a parent:
+   a human can write `Point.mk.foo`.
 
 Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
 apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
