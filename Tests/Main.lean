@@ -261,7 +261,7 @@ def testGeneratedCompanionTheoremNames (result : TestResult) : IO TestResult := 
   result ← test "parent itself not selected" (!got.contains `X.spec) result
   return result
 
--- Resolve generated declarations by name in testAnalysisHelpers.
+-- Resolve generated declarations by name in testInternalNameComponents.
 def InternalNameFixture.foo (n : Option Nat) : Fin 5 :=
   match n with
   | some _ => ⟨3, by decide⟩
@@ -272,12 +272,12 @@ theorem InternalNameFixture.cases (n : Nat) : n = n := by
   | 0 | 1 | 2 => rfl
   | k+3 => rfl
 
-def testAnalysisHelpers (result : TestResult) : IO TestResult := do
+/-- `isInternalName` matches whole name components (`match_<digits>(_<digits>)*`,
+    `proof_<digits>`), not substrings. -/
+def testInternalNameComponents (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
-  IO.println "Testing isInternalName..."
-  result ← test "underscore prefix" (isInternalName `_private) result
-  result ← test "internal marker" (isInternalName `Foo._bar) result
+  IO.println "Testing isInternalName name components..."
   result ← test "quoted dot and underscore" (!isInternalName `Foo.«x._y») result
   result ← test "generated matcher" (isInternalName ``InternalNameFixture.foo.match_1) result
   result ← test "generated grouped matcher" (isInternalName ``InternalNameFixture.cases.match_1_1) result
@@ -290,6 +290,14 @@ def testAnalysisHelpers (result : TestResult) : IO TestResult := do
   result ← test "partial numeric suffix" (!isInternalName `Foo.proof_1a) result
   result ← test "empty matcher group" (!isInternalName `Foo.match_1__2) result
   result ← test "nonnumeric matcher group" (!isInternalName `Foo.match_1_count) result
+  return result
+
+def testAnalysisHelpers (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing isInternalName..."
+  result ← test "underscore prefix" (isInternalName `_private) result
+  result ← test "internal marker" (isInternalName `Foo._bar) result
   result ← test "proof marker" (isInternalName `Foo.proof_1) result
   result ← test "bracket marker" (isInternalName `«Foo[1]») result
   result ← test "normal name" (!isInternalName `Foo.bar) result
@@ -5053,6 +5061,7 @@ def runSuiteA (result : TestResult) : IO TestResult := do
   result ← testPathToModuleName result
   result ← testConstants result
   result ← testAnalysisHelpers result
+  result ← testInternalNameComponents result
   result ← testPrivateNames result
   result ← testSharedUtilities result
   result ← testTypeJsonSerialization result
