@@ -272,8 +272,8 @@ theorem InternalNameFixture.cases (n : Nat) : n = n := by
   | 0 | 1 | 2 => rfl
   | k+3 => rfl
 
-/-- `isInternalName` matches whole name components (`match_<digits>(_<digits>)*`,
-    `proof_<digits>`), not substrings. -/
+/-- The matcher and proof rule of `isInternalName` matches whole name components
+    (`match_<digits>(_<digits>)*`, `proof_<digits>`), not substrings. -/
 def testInternalNameComponents (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
