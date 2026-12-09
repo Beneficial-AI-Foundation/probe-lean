@@ -271,8 +271,8 @@ recursion can also have a term edge to the functions of the block that it calls,
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the
 project's own unselected modules. They hold direct references only. An external constant reached
-only through an auxiliary is not listed, and neither is one the internal-name filter drops
-(`Nat.rec`, `Foo.mk`).
+only through an auxiliary is not listed, and neither is a generated declaration (`Nat.rec`, the
+`mk` of a structure). See [Generated declarations](#generated-declarations).
 
 Several project modules can declare the same name (a merged declaration). Then all four split
 arrays hold the edges of every version, see
@@ -353,8 +353,8 @@ Three filters keep the added edges in line with the kernel walk:
   `sorry` that the walk does not reach.
 - An edge to a function that the walk taints is added only if the calling function is tainted
   too. The walk can find a `sorry` through the signature of one function of the block only.
-- A function of the block with an internal name (`isInternalName`) or without a declaration
-  range is not added. It is never an atom, so the fold can follow the edge into values that
+- A function of the block that Lean generated (`isGeneratedDecl`, section "Generated
+  declarations") or that has no declaration range is not added. It is never an atom, so the fold can follow the edge into values that
   the walk does not read, for example the body of a trusted constant.
 
 Not covered:
@@ -534,6 +534,51 @@ in [verification-status.md](verification-status.md#assumption-sets).
   name (see [Code-name format](#code-name-format)). Most names have no atom, for example
   generated axioms and dependency constants.
 
+## Generated declarations
+
+Lean generates declarations next to the ones in the source: matchers, recursors, equation lemmas
+and other companions. `extract` emits no atom for a generated declaration and drops every
+dependency edge to it. `generatedKind` in `ProbeLean/Analysis.lean` decides which declarations
+are generated. It reads what Lean records about a declaration, not the shape of its name, so a
+human-written `False.elim`, `Option.elim`, `AdjoinRoot.mk` or `Int.Linear.eq_def` stays an edge.
+
+A declaration is generated when one of these rules holds, in this order:
+
+1. A name part starts with `_` (`X._proof_1`, `X._sunfold`), or the name has macro scopes.
+   probe-lean also applies this rule to a name that a human wrote, such as `def _x`.
+2. Lean registered the declaration as a matcher (`X.match_1`).
+3. Lean tagged it as an auxiliary recursor (`casesOn`, `recOn`, `brecOn`, `below`) or as a
+   `noConfusion`, or it is a recursor (`X.rec`).
+4. It has no declaration range, and its name has a form that Lean generates: an equation lemma
+   of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
+   demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
+   `injEq`, `sizeOf_spec`) under a constructor, or a companion (`noConfusionType`, `ctorIdx`,
+   `ctorElim`, `below_N`, ...) under an inductive type.
+5. It is the constructor `mk` of a structure.
+6. It has no declaration range, and a parent name is a generated declaration
+   (`X.match_1.splitter`, `Nat.brecOn.go`).
+
+Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
+apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
+under a `Prop`-valued inductive type.
+
+Constructors: only the `mk` of a structure is generated. A named structure constructor such as
+`And.intro` and every constructor of an inductive type, also one named `mk`, stay edges. Lean
+does not record whether the source named a structure constructor, so `structure S where mk ::`
+counts as generated.
+
+A private declaration is tested in its private and its public form. A matcher equation that
+another module realizes, such as `_private.M.0.foo.match_1.eq_1`, is generated.
+
+Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
+uses. Kind `member` is a structural member of a type or definition: rules 3 and 5, equation
+lemmas, constructor lemmas and companions. The fold does not look through it. Kind `auxiliary`
+is everything else: rules 1, 2 and 6, and the names that Lean realizes on demand. The fold looks
+through it and adds the project constants under it.
+
+`notation` and `syntax` declarations, such as `«term𝔼[_]»`, are not generated. The `_aux_`
+macro rules that they produce are, by rule 1.
+
 ## Auxiliary-dependency folding
 
 Lean abstracts embedded proofs and match arms into auxiliary constants (`X._proof_N`,
@@ -552,13 +597,11 @@ its constructor signatures name) plus what the declaration reaches through auxil
 exact signature.
 
 The fold traverses two classes of value-bearing (`def`, `theorem`, `opaque`) constants. The first
-is constants that the name filter (`isInternalName`) drops. The second is project constants with
-no declaration range. It does not
-traverse structural members, axioms, inductives, constructors, recursors, `Quot`, or emitted atoms.
-The structural-member suffixes are the literal list `autoGeneratedSuffixes` in
-`ProbeLean/Analysis.lean`. A higher-index equation lemma such as `f.eq_4` matches no entry, so the
-fold treats it like any other constant. A direct reference keeps its usual place: the name filter,
-not the fold, decides whether it is listed.
+is generated declarations of kind `auxiliary` (see [Generated declarations](#generated-declarations)).
+The second is project constants with no declaration range. It does not traverse generated
+declarations of kind `member`, axioms, inductives, constructors, recursors, `Quot`, or emitted
+atoms. Every equation lemma `f.eq_N` is a `member`, whatever `N` is. A direct reference keeps its
+usual place: the test for generated declarations, not the fold, decides whether it is listed.
 
 One more rule runs before the fold and drops a direct reference: the generated body of a
 `partial_fixpoint` block (issue #135). Lean makes this body for a mutual pair. It also makes it for
