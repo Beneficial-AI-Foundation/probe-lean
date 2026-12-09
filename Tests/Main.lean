@@ -281,6 +281,12 @@ theorem cases (n : Nat) : n = n := by
   | 0 | 1 | 2 => rfl
   | k+3 => rfl
 
+/-- An enumeration type: `deriving DecidableEq` adds `Color3.ofNat` and
+    `Color3.ofNat_ctorIdx` without a declaration range. -/
+inductive Color3 where
+  | r | g | b
+  deriving DecidableEq
+
 /-- A coinductive predicate: Lean adds `Inf.casesOn` and `Inf.functor_unfold` without
     a declaration range, next to the flat inductive `Inf._functor`. -/
 coinductive Inf : Nat → Prop where
@@ -377,6 +383,9 @@ run_cmd do
         privateToUserName n == `GenFixture.secret && human n),
     ("a private declaration's matcher is auxiliary", secretMatcher.any aux),
     ("a structure's mk is a member", mem ``GenFixture.Point.mk),
+    ("a derived enum ofNat is a member", mem `GenFixture.Color3.ofNat),
+    ("a derived enum ofNat_ctorIdx is a member", mem `GenFixture.Color3.ofNat_ctorIdx),
+    ("imported: OfNat.ofNat is human-written", human ``OfNat.ofNat),
     ("a coinductive casesOn is a member", mem `GenFixture.Inf.casesOn),
     ("a coinductive functor_unfold is a member", mem `GenFixture.Inf.functor_unfold),
     ("a coinductive's flat inductive is auxiliary", aux `GenFixture.Inf._functor),
