@@ -290,6 +290,21 @@ inductive Ev : Nat → Prop
 /-- Documented generated `below`. -/
 add_decl_doc Ev.below
 
+/-- A hand-written `below_99` and `brecOn_99` under a recursive predicate that is not
+    nested: Lean makes no such names. -/
+inductive Ev.below_99 : Prop
+  | mk
+theorem Ev.brecOn_99 : True := trivial
+
+/-- A recursive predicate whose type is an alias of `Prop`-valued functions. -/
+abbrev EvPred := Nat → Prop
+inductive Ev2 : EvPred
+  | zero : Ev2 0
+  | step (n : Nat) : Ev2 n → Ev2 (n + 2)
+
+/-- Documented generated `below` under an alias type. -/
+add_decl_doc Ev2.below
+
 /-- A non-recursive predicate: Lean makes no `below` for it. -/
 inductive Flag : Nat → Prop
   | on : Flag 0
@@ -405,6 +420,12 @@ run_cmd do
     ("a documented below of an inductive predicate is a member", mem ``GenFixture.Ev.below),
     ("the brecOn of an inductive predicate is a member", mem ``GenFixture.Ev.brecOn),
     ("a constructor of a below inductive is auxiliary", aux `GenFixture.Ev.below.step),
+    ("a hand-written below_99 under a non-nested predicate is human-written",
+      human ``GenFixture.Ev.below_99),
+    ("a hand-written brecOn_99 under a non-nested predicate is human-written",
+      human ``GenFixture.Ev.brecOn_99),
+    ("a documented below under a predicate typed by an alias is a member",
+      mem ``GenFixture.Ev2.below),
     ("a hand-written below under a non-recursive predicate is human-written",
       human ``GenFixture.Flag.below),
     ("a derived enum ofNat is auxiliary", aux `GenFixture.Color3.ofNat),

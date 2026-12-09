@@ -162,31 +162,28 @@ private def isInductiveCompanionName (s : String) : Bool :=
 private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
 
 /-- Whether `n` is the `below` inductive or the `brecOn` theorem that Lean makes for
-    a recursive inductive predicate `T` (`Lean.Meta.IndPredBelow.mkBelow`): `T.below`
-    or `T.below_N` of kind `inductive`, or `T.brecOn` or `T.brecOn_N` of kind
-    `theorem`, where `T` is a safe, recursive inductive type whose type ends in
-    `Prop`. Lean tags neither one, but `mkBelow` makes them for exactly these `T`, and
-    a later declaration of the same name fails as already declared. So the test needs
-    no range: a repository can give `T.below` a range with `add_decl_doc T.below`. A
-    hand-written `T.below` under a non-recursive predicate stays. -/
+    a recursive inductive predicate (`Lean.Meta.IndPredBelow.mkBelow`): `T.below` of
+    kind `inductive` or `T.brecOn` of kind `theorem` under a safe, recursive inductive
+    type `T`, or `H.below_N` or `H.brecOn_N` with `1 ≤ N ≤ numNested` under the first
+    type `H` of a nested block. Lean tags neither one. For every safe recursive
+    inductive type, Lean takes these names (for a type, as tagged definitions that rule
+    3 catches), and a later declaration of the same name fails as already declared. So
+    the test needs no range: a repository can give `T.below` a range with
+    `add_decl_doc T.below`. It also needs no test that `T` is a predicate, which a type
+    alias such as `inductive Q : Pred` would hide. A hand-written `T.below` under a
+    non-recursive type, or a `T.below_99` that Lean did not make, stays. -/
 private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   match n with
   | .str p s =>
-    let indexed (pre : String) := (s.dropPrefix? pre).any fun t => t.toString.isNat
-    let shapeOk :=
-      ((s == "below" || indexed "below_") && env.find? n matches some (.inductInfo _)) ||
-      ((s == "brecOn" || indexed "brecOn_") && env.find? n matches some (.thmInfo _))
-    shapeOk &&
     match env.find? p with
-    | some (.inductInfo v) => v.isRec && !v.isUnsafe && endsInProp v.type
+    | some (.inductInfo v) =>
+      let indexOk (pre : String) := (s.dropPrefix? pre).any fun t =>
+        v.all.head? == some p && (t.toString.toNat?).any fun k => 1 ≤ k && k ≤ v.numNested
+      v.isRec && !v.isUnsafe &&
+      (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _)) ||
+       ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _)))
     | _ => false
   | _ => false
-where
-  /-- Whether the type ends in `Prop` after its binders. -/
-  endsInProp : Expr → Bool
-    | .forallE _ _ b _ => endsInProp b
-    | .sort .zero => true
-    | _ => false
 
 /-- What Lean records about `n` itself, without looking at its parent.
 
