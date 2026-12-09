@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Generated declarations that the suffix list missed are now dropped: `functor_unfold` of a `coinductive` predicate, `congr_simp`, `hcongr_N`, `induct_unfolding`, `ctorElim`, `ctorElimType`, `Nat.brecOn.go`, the constructors of a `below` inductive, and `eq_N` for every `N`.
 - The constructor `mk` of an inductive type that is not a structure is now an edge, like any other constructor of an inductive type. The `mk` of a structure is still dropped, and a named structure constructor such as `And.intro` is still an edge.
 - The `[` rule and the `proof_<digits>` rule are removed. On curve25519-dalek-lean-verify and SparsePostQuantumRatchet, the `[` rule matched only `notation` and `syntax` declarations. A human-written name with a `[`, such as `«Foo[1]»`, is now kept. No name in the import closure of curve25519-dalek-lean-verify or SparsePostQuantumRatchet has a `proof_<digits>` part: Lean names abstracted proofs `_proof_N`.
-- The auxiliary fold looks through every generated declaration of kind `auxiliary`, also an external `congr_simp` and a range-less declaration under a generated one. It does not look through equation lemmas, recursors, structure constructors and other members.
+- The auxiliary fold looks through every value-bearing generated declaration of kind `auxiliary`, also an external `congr_simp` and a range-less declaration under a generated one. It does not look through equation lemmas, recursors, structure constructors and other members.
 - The copies of the test in `tools/audit/Audit.lean`, `Audit2.lean`, `Audit4.lean`, `Audit5.lean` and `Audit6.lean` are copies of `generatedKind`.
 
 ### Fixed
