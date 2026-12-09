@@ -549,8 +549,9 @@ A declaration is generated when one of these rules holds, in this order:
 2. Lean registered the declaration as a matcher (`X.match_1`).
 3. Lean tagged it as an auxiliary recursor (`casesOn`, `recOn`, `brecOn`, `below`) or as a
    `noConfusion`, or it is a recursor (`X.rec`), or it is the `below` inductive or the `brecOn`
-   theorem of a recursive inductive predicate. Lean does not tag the last two, but it makes them
-   for every such predicate, and nobody else can declare those names.
+   theorem of a recursive inductive predicate (`below_N` and `brecOn_N` only for the `N` that Lean
+   makes for a nested type). Lean does not tag the last two, but it makes them for every such
+   predicate, and nobody else can declare those names.
 4. It has no declaration range, and its name has a form that Lean generates: an equation lemma
    of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
    demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
