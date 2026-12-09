@@ -553,7 +553,7 @@ A declaration is generated when one of these rules holds, in this order:
    of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
    demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
    `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
-   `ctorElim`, `below_N`, ...) under an inductive type, or `casesOn` or `functor_unfold` under
+   `ctorElim`, `below_N`, `ofNat`, ...) under an inductive type, or `casesOn` or `functor_unfold` under
    a `coinductive` predicate.
 5. It is the constructor `mk` of a structure.
 6. It has no declaration range, and a parent name is a generated declaration by rules 1 to 4
