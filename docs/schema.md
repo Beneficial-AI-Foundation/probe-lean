@@ -223,9 +223,9 @@ where the value comes from: auto (computed from the environment), config
 | `language` | string | auto | Always `"lean"`. |
 | `dependencies` | array | auto | The union of `type-dependencies` and `term-dependencies`. See [Dependency arrays](#dependency-arrays). |
 | `type-dependencies` | array | auto | `probe:` names inside the module filter that the type signature mentions. Folding never adds here. |
-| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
+| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
-| `term-dependencies-external` | array or absent | auto | Same for the body or proof. |
+| `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
 | `code-path` | string | auto | Source path relative to the project root. |
 | `code-text` | object or null | auto | `{ "lines-start": N, "lines-end": N }`. |
@@ -257,6 +257,10 @@ of P that the `--library` libraries own, or the `--module` selection.
 uses declaration identity (the raw Lean name). Two different raw names that print as the same
 string (see [Code-name format](#code-name-format)) can therefore both appear. This is permitted
 and silent, and `tools/audit/compare-extract.py` reports it as a diagnostic.
+
+An inductive type has no body. Its constructor signatures are its definition, so the names that
+they mention are term edges, not type edges. These edges do not change `specs` or `primary-spec`,
+which derive from `type-dependencies`.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the

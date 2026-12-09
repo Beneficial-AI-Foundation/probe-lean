@@ -2977,6 +2977,73 @@ def testValueOfAndProofDeps (result : TestResult) : IO TestResult := do
   result ← test "opaque body constant is a term dependency"
     (opaqDeps.termDeps.contains `Test.helperLemma) result
 
+  return result
+
+-- ============================================================
+-- Inductive constructor dependencies
+--
+-- An inductive has no value, so its constructor signatures are its definition.
+-- The checks run against this file's own environment, like `auxFoldEnvChecks`.
+-- ============================================================
+
+namespace CtorDepsEnv
+
+inductive Kept where
+  | k
+
+/-- A constructor argument of another inductive: `Matches` depends on `Kept`. -/
+inductive Matches where
+  | keep : Kept → Matches
+  | none
+
+/-- A recursive inductive: its constructors mention the inductive itself. -/
+inductive Chain where
+  | stop
+  | link : Kept → Chain → Chain
+
+end CtorDepsEnv
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let info (n : Name) : ConstantInfo := (env.find? n).get!
+  let matchesInfo := info `CtorDepsEnv.Matches
+  let ctorTypes := ctorTypesOf env matchesInfo
+  let analyzed := analyzeDecl env #[] `CtorDepsEnv.Matches matchesInfo
+  let chain := analyzeDecl env #[] `CtorDepsEnv.Chain (info `CtorDepsEnv.Chain)
+  let keptDef := analyzeDecl env #[] `CtorDepsEnv.Kept (info `CtorDepsEnv.Kept)
+  -- `mergedDeclInfo` with one version from this file. `names` selects the
+  -- constant: locally elaborated constants have no module index.
+  let sel : ProjectFilter := { moduleIdxs := {}, names := ({} : Std.HashSet Name).insert `CtorDepsEnv.Matches }
+  let merged := mergedDeclInfo env #[] sel `CtorDepsEnv.Matches matchesInfo
+    #[(`Tests.Main, matchesInfo)] (rangeIn := fun _ => some { linesStart := 1, linesEnd := 1 })
+  let checks : Array (String × Bool) := #[
+    ("ctorTypesOf returns one type per constructor", ctorTypes.size == 2),
+    ("ctorTypesOf is empty for a non-inductive",
+      (ctorTypesOf env (info `CtorDepsEnv.Matches.keep)).isEmpty),
+    ("analyzeDecl: constructor argument type is a term dependency",
+      analyzed.termDependencies.contains `CtorDepsEnv.Kept),
+    ("analyzeDecl: constructor argument type is not a type dependency",
+      !analyzed.typeDependencies.contains `CtorDepsEnv.Kept),
+    ("analyzeDecl: constructor argument type is in dependencies",
+      analyzed.dependencies.contains `CtorDepsEnv.Kept),
+    ("analyzeDecl: a recursive inductive is not its own dependency",
+      !chain.dependencies.contains `CtorDepsEnv.Chain),
+    ("analyzeDecl: a recursive inductive keeps its other constructor edges",
+      chain.termDependencies.contains `CtorDepsEnv.Kept),
+    ("analyzeDecl: an inductive with nullary constructors gains no project edge",
+      !keptDef.dependencies.any (`CtorDepsEnv).isPrefixOf),
+    ("mergedDeclInfo: constructor argument type is a term dependency",
+      merged.any (·.termDependencies.contains `CtorDepsEnv.Kept)),
+    ("mergedDeclInfo: constructor argument type is not a type dependency",
+      merged.any fun d => !d.typeDependencies.contains `CtorDepsEnv.Kept)]
+  let items ← checks.mapM fun (nm, ok) => `(($(quote nm), $(quote ok)))
+  elabCommand (← `(def $(mkIdent `ctorDepsEnvChecks) : Array (String × Bool) :=
+    #[$items,*]))
+
+/-- An inductive's term dependencies hold the constants its constructor signatures use. -/
+def testInductiveCtorDeps (result : TestResult) : IO TestResult := do
+  let mut result := result
   IO.println ""
   IO.println "Testing getDependencies follows an inductive's constructor signatures..."
   -- `inductive Test.Matches : Prop | keep : Test.Kept → Test.Matches`: the shape of
@@ -2996,6 +3063,12 @@ def testValueOfAndProofDeps (result : TestResult) : IO TestResult := do
     (!indDeps.all.contains `Test.Matches) result
   result ← test "without constructor types the edge is absent (the old behaviour)"
     (!(getDependencies ind).all.contains `Test.Kept) result
+
+  -- Guard against the environment-backed block silently vanishing.
+  result ← test "constructor-dependency environment checks were generated"
+    (ctorDepsEnvChecks.size == 10) result
+  for (name, ok) in ctorDepsEnvChecks do
+    result ← test name ok result
   return result
 
 /-- `computeSpecs` must read `typeDependencies`, not the union: a theorem specifies
@@ -5056,6 +5129,7 @@ def testIsProtectedJson (result : TestResult) : IO TestResult := do
 def runSuiteA (result : TestResult) : IO TestResult := do
   let mut result := result
   result ← testValueOfAndProofDeps result
+  result ← testInductiveCtorDeps result
   result ← testSpecsIgnoreProofDeps result
   result ← testPrimarySpecProofOnlyFallback result
   result ← testPathToModuleName result

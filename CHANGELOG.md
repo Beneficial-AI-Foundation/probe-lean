@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `isInternalName` matches whole name components, not substrings. A component is a generated helper only if it is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Before, a human-written name that contained `match_`, `proof_` or `._` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, was dropped as internal. These declarations are now atoms, with their edges.
+- `isInternalName` matches whole name components, not substrings. A component is a generated helper only if it is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. These declarations are now atoms, with their edges.
+- The `term-dependencies` of an inductive type hold the names that its constructor signatures mention, except the inductive itself. Before, an inductive had only the edges of its own type: `inductive Matches | keep : Kept → Matches` had no edge to `Kept`. `term-dependencies-external` and `dependencies` change the same way. `type-dependencies`, `specs`, `primary-spec` and `verification-status` do not change, because the kernel taint pass already followed constructor types.
 
 ## [0.25.0] - 2026-11-27
 
