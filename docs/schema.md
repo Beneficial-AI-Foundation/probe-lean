@@ -295,8 +295,8 @@ Only these names come from the stored body, and nothing is removed:
 So the dependencies of a function in a block still include the callees of the other functions of
 the block. Lean stores no body for a theorem, for a definition whose type is a proposition, or
 for a recursive `partial def` or `unsafe def`. The compiled value of a recursive `unsafe def`
-names the functions it calls. A recursive `partial def` is an `opaque` constant whose value
-does not call the real implementation, so it lists none of its callees. The fold does not read stored bodies: a
+names the functions it calls. A recursive `partial def` is an `opaque` constant whose value is
+a default value of its type, not the implementation, so its edges are only those of that value. The fold does not read stored bodies: a
 recursive block that is not emitted (no declaration range) adds no edge between its functions.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
