@@ -245,11 +245,11 @@ tainted function of the block is kept only if `info` is tainted too. The functio
 a block share one compiled body, but each one also has its own signature, and the
 walk can find a `sorry` through the signature of one function only. An edge from a
 clean function to it would make the graph disagree with the walk (`check-graph.py`:
-"graph says tainted, oracle says clean"). The default taints nothing and keeps every
-edge.
+"graph says tainted, oracle says clean"). The default taints nothing, so the taint
+filter keeps every edge.
 
 A function of the block with an internal name (`isInternalName`) or without a
-declaration range is not added. It is never an atom, so the fold would follow it,
+declaration range is not added. It is never an atom, so the fold can follow it,
 and the fold reads values that the walk does not (the body of a trusted constant,
 for example). Such a function keeps the edges it has from the compiled value. -/
 def blockCalleesOf (env : Environment) (info : ConstantInfo)

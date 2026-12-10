@@ -264,8 +264,9 @@ own type also mentions, such as an index type, is both a type and a term edge: i
 `type-dependencies` and `term-dependencies`, or in both `*-external` arrays for an external name. `specs` and `primary-spec` come from the
 dependencies of theorems only, so these edges of an inductive type do not change either field.
 
-A function of a recursive `mutual` block also has a term edge to each function of the block that
-it calls, see [Recursive definitions](#recursive-definitions).
+A function of a recursive `mutual` block of structural, well-founded or `partial_fixpoint`
+recursion can also have a term edge to the functions of the block that it calls, see
+[Recursive definitions](#recursive-definitions) for the rule and its filters.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the
@@ -351,7 +352,7 @@ Three filters keep the added edges in line with the kernel walk:
 - An edge to a function that the walk taints is added only if the calling function is tainted
   too. The walk can find a `sorry` through the signature of one function of the block only.
 - A function of the block with an internal name (`isInternalName`) or without a declaration
-  range is not added. It is never an atom, so the fold would follow the edge into values that
+  range is not added. It is never an atom, so the fold can follow the edge into values that
   the walk does not read, for example the body of a trusted constant.
 
 Not covered:

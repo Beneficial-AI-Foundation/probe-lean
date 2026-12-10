@@ -76,8 +76,9 @@ every toolchain. `tools/audit/compare-extract.py --status-policy taint` accepts 
 
 The walk reads the compiled code. Lean compiles a recursive `mutual` block so that the compiled
 code of each function holds the bodies of all functions of the block (see
-[Recursive definitions](schema.md#recursive-definitions)). So a `sorry` in the body of one function
-taints every function of the block. Which constant carries the `sorry` depends on the kind of
+[Recursive definitions](schema.md#recursive-definitions)). So a `sorry` that the compiled
+body of one function keeps taints every function of the block that is not trusted. A
+`@[wf_preprocess]` lemma can remove a `sorry` of the source from the compiled code. Which constant carries the `sorry` depends on the kind of
 recursion and on the elaborator, checked on Lean 4.28.0-rc1:
 
 - Structural recursion with a `sorry` that stays inline: the `brecOn` term of each function holds
