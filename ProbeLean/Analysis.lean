@@ -223,15 +223,17 @@ def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Na
   (Elab.Structural.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
   (Elab.PartialFixpoint.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames))
 
-/-- The other functions of the recursive block of definition `info` that its stored
-source body calls (`storedEqnInfoOf`). Empty for any other constant and for a
-definition without an entry.
+/-- The functions of the recursive block of definition `info` that its stored source
+body names, other than `info` itself (`storedEqnInfoOf`). With them, `getDependencies`
+gives the rule of docs/schema.md, section "Recursive definitions": the term
+dependencies of a definition are the constants of its compiled value plus these
+names, never fewer. Empty for any other constant and for a definition without an
+entry.
 
 Lean compiles a block of several functions so that the compiled value of a function
 names none of the functions of the block that it calls: a hidden function
 `f._mutual` or `f.mutual` that each function wraps, or a `brecOn` term that holds
-the bodies of the whole block. The stored body
-names them.
+the bodies of the whole block. The stored body names them.
 
 Only names of the block are taken from the stored body. The rest of the body is
 not used, because the compiled value can lack a constant that the source body names:
@@ -274,10 +276,12 @@ types its constructors mention. They stay out of `typeDeps`. `computeSpecs` read
 the dependencies of theorems only, so these edges do not change `specs`.
 
 `blockCallees` (from `blockCalleesOf`) are the functions of a recursive block that
-a definition calls, which its compiled value does not name (issue #172). They are
-added to the term dependencies, and nothing is removed: the stored source body lacks
-the termination proof, whose lemmas the kernel checks, and the kernel walk that
-decides `verification-status` reads the compiled value. -/
+the stored source body of a definition names, which its compiled value does not name
+(issue #172). The rule (docs/schema.md, section "Recursive definitions"): the term
+dependencies are the constants of the compiled value plus `blockCallees`, never fewer.
+The stored body does not replace the compiled value: it lacks the termination proof,
+whose lemmas the kernel checks, and the kernel walk that decides
+`verification-status` reads the compiled value. -/
 def getDependencies (info : ConstantInfo) (ctorTypes : Array Expr := #[])
     (blockCallees : Array Name := #[]) : DependencyInfo :=
   let type := info.type

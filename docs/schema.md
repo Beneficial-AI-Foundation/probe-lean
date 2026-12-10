@@ -223,7 +223,7 @@ where the value comes from: auto (computed from the environment), config
 | `language` | string | auto | Always `"lean"`. |
 | `dependencies` | array | auto | The union of `type-dependencies` and `term-dependencies`. See [Dependency arrays](#dependency-arrays). |
 | `type-dependencies` | array | auto | `probe:` names inside the module filter that the type signature mentions. Folding never adds here. |
-| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. For a function of a recursive block, also the functions of the block that it calls, see [Dependency arrays](#dependency-arrays). See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
+| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. For a function of a recursive block, also the functions of the block that its stored source body names, see [Recursive definitions](#recursive-definitions). See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
 | `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
@@ -264,40 +264,8 @@ own type also mentions, such as an index type, is both a type and a term edge: i
 `type-dependencies` and `term-dependencies`, or in both `*-external` arrays for an external name. `specs` and `primary-spec` come from the
 dependencies of theorems only, so these edges of an inductive type do not change either field.
 
-A function of a recursive block also has a term edge to each function of the block that it
-calls (issue #172). Lean compiles a recursive `mutual` block so that the compiled value of a
-function does not name the other functions of the block. Well-founded recursion packs the block
-into a hidden function `f._mutual` that each function wraps. Structural recursion compiles each
-function to a `brecOn` term that holds the bodies of the whole block. `partial_fixpoint` packs
-the block into `f.mutual`. The fold through these terms gives each function the callees of the
-whole block, but not the functions of the block. Lean stores the source body of each function for its equation lemmas,
-with the list of the functions of the block (`EqnInfo.value` and `EqnInfo.declNames` in
-`Lean.Elab.WF.eqnInfoExt`, `Lean.Elab.Structural.eqnInfoExt` and
-`Lean.Elab.PartialFixpoint.eqnInfoExt`). `extract` adds the functions of the block that the
-stored body names, except the function itself. A `where` or `let rec` helper that is part of the
-recursion is a function of the block.
-
-Only these names come from the stored body, and nothing is removed:
-
-- The compiled value can lack a constant that the source body names, because a
-  `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would make the graph
-  disagree with the kernel walk.
-- The functions of a block share one compiled body, but each one has its own signature, and the
-  kernel walk can find a `sorry` through the signature of one function only. So an edge to a
-  function that the walk taints is added only if the function that calls it is tainted too.
-  Otherwise the graph would reach a `sorry` that the walk does not reach from the caller.
-- A function of the block with an internal name or without a declaration range is never an
-  atom, so the fold would follow an edge to it, and the fold reads values that the walk does
-  not. `extract` does not add it.
-- The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
-  dependencies that the kernel checks, and they stay.
-
-So the dependencies of a function in a block still include the callees of the other functions of
-the block. Lean stores no body for a theorem, for a definition whose type is a proposition, or
-for a recursive `partial def` or `unsafe def`. The compiled value of a recursive `unsafe def`
-names the functions it calls. A recursive `partial def` is an `opaque` constant whose value is
-a default value of its type, not the implementation, so its edges are only those of that value. The fold does not read stored bodies: a
-recursive block that is not emitted (no declaration range) adds no edge between its functions.
+A function of a recursive `mutual` block also has a term edge to each function of the block that
+it calls, see [Recursive definitions](#recursive-definitions).
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The
 `*-external` arrays list Mathlib, core, other packages, and, under `--module`/`--library`, the
@@ -311,6 +279,87 @@ arrays hold the edges of every version, see
 that Lean's importer attributes the name to. If that module is outside the `--module`/`--library`
 selection, or registers no declaration range, `code-module` is the first selected declaring module
 that registers one. `code-path` and `code-text` follow `code-module`.
+
+#### Recursive definitions
+
+The rule for a definition that Lean compiles by structural, well-founded or `partial_fixpoint`
+recursion (issue #172): its `term-dependencies` are the edges of its compiled value, plus each
+other function of its recursive block that its stored source body names. The list is never
+shorter than the list from the compiled value alone. No other name of the stored body is added.
+
+Lean compiles a recursive `mutual` block so that the compiled value of a function does not name
+the other functions of the block:
+
+- Well-founded recursion packs the block into a hidden function `f._mutual`. Each function is a
+  wrapper that calls it with a `PSum` value that selects the function to run.
+- Structural recursion compiles each function to a `brecOn` term that holds the bodies of the
+  whole block.
+- `partial_fixpoint` packs the block into `f.mutual`.
+
+The fold through these terms gives each function the callees of the whole block, but not the
+functions of the block. Lean also stores the source body of each function for its equation
+lemmas. In that body the calls of the other functions of the block keep their names. `extract`
+reads `EqnInfo.value` (the stored body) and `EqnInfo.declNames` (the functions of the block, the
+function itself among them) from the extensions `Lean.Elab.WF.eqnInfoExt`,
+`Lean.Elab.Structural.eqnInfoExt` and `Lean.Elab.PartialFixpoint.eqnInfoExt`, with
+`MapDeclarationExtension.find?`. This reads the entries of the declaring module and works
+without `loadExts`. The extensions, both fields and `find?` have the same meaning on Lean
+4.28.0-rc1, 4.31.0, 4.35.0, 4.36.0 and 4.37.0-rc1 (checked in the toolchain sources and with the
+tests). probe-lean imports at `OLeanLevel.private`, where a `module` file also stores the body
+of a definition that it does not expose. A `where` or `let rec` helper that is part of the
+recursion is a function of the block.
+
+Example, from `tests/fixtures/aux-fold/Demo/Mutual.lean`:
+
+```lean
+mutual
+def wfEven : Nat → Bool
+  | 0 => mutLeafA 0 == 1
+  | n + 1 => wfOdd n
+termination_by n => n
+def wfOdd : Nat → Bool
+  | 0 => mutLeafB 0 == 2
+  | n + 1 => wfEven n
+termination_by n => n
+end
+```
+
+| Atom | `term-dependencies` in 0.25.0 | `term-dependencies` now |
+|---|---|---|
+| `wfEven` | `mutLeafA`, `mutLeafB` | `mutLeafA`, `mutLeafB`, `wfOdd` |
+| `wfOdd` | `mutLeafA`, `mutLeafB` | `mutLeafA`, `mutLeafB`, `wfEven` |
+
+Both functions keep `mutLeafA` and `mutLeafB`: this is the over-approximation. Each function of a
+block lists the callees of the bodies of all functions of the block, because the fold follows the
+compiled code, which holds all of them. The stored body is added and does not replace the
+compiled code:
+
+- The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
+  dependencies that the kernel checks, and they come only from the compiled code.
+- `verification-status` comes from the kernel walk over the compiled code (see
+  [verification-status.md](verification-status.md#recursive-blocks)). With fewer edges than the
+  compiled code, a tainted function could have no graph path to its `sorry`.
+
+Three filters keep the added edges in line with the kernel walk:
+
+- Only functions of the block are added. A `@[wf_preprocess]` lemma can remove a constant from
+  the compiled code only. An edge to it would make the graph reach a `sorry` that the walk does
+  not reach.
+- An edge to a function that the walk taints is added only if the calling function is tainted
+  too. The walk can find a `sorry` through the signature of one function of the block only.
+- A function of the block with an internal name (`isInternalName`) or without a declaration
+  range is not added. It is never an atom, so the fold would follow the edge into values that
+  the walk does not read, for example the body of a trusted constant.
+
+Not covered:
+
+- A recursive `partial def`. Lean stores no body for it. It is an `opaque` constant whose value is
+  a default value of its type, not the implementation (`f._unsafe_rec`), so its edges are only
+  those of that value.
+- A recursive `unsafe def`. Lean stores no body, and its compiled value names the functions it
+  calls.
+- A theorem and a definition whose type is a proposition. Lean stores no body for them.
+- A recursive block without a declaration range. The fold does not read stored bodies.
 
 ### Relevance
 
