@@ -87,7 +87,10 @@ class inductive CP : Nat → Prop
   | base : CP 0
   | step (n : Nat) : CP n → CP (n + 1)
 
-theorem CP.brecOn (h : CP 0) : CP 0 := h
+inductive CP.below : CP 0 → Prop
+  | mk (h : CP 0) : CP.below h
+
+theorem CP.brecOn (h : CP 0) (_ : CP.below h) : CP 0 := h
 
 /-- A nested recursive predicate: Lean makes `NP.brecOn_1`, not `NP.brecOn_01`. -/
 inductive NP : Prop
@@ -113,9 +116,20 @@ def pickH (n : Nat) : Nat :=
 
 theorem pickH.match_1.eq_unfold : @pickH.match_1.{1} = @pickH.match_1.{1} := rfl
 
-theorem useReserved (h : CP 0) :
+/-- Documented generated matcher equation: Lean stores it as the private
+    `_private.Demo.Generated.0.Gen.pickH.match_1.eq_1`, and `add_decl_doc` gives it a
+    range. It stays generated. -/
+add_decl_doc pickH.match_1.eq_1
+
+/-- A private definition. `Demo.GeneratedUse` adds a range-less theorem
+    `_private.Demo.GeneratedUse.0.Gen.privF.eq_9 : True` that does not name it. -/
+private def privF : Nat → Nat
+  | 0 => 0
+  | n + 1 => privF n
+
+theorem useReserved (h : CP 0) (b : CP.below h) :
     gsize [] = 0 ∧ CP 0 ∧ True ∧ True ∧ @pickH.match_1.{1} = @pickH.match_1.{1} :=
-  ⟨gsize.eq_1, CP.brecOn h, NP.brecOn_01, early.eq_9, pickH.match_1.eq_unfold⟩
+  ⟨gsize.eq_1, CP.brecOn h b, NP.brecOn_01, early.eq_9, pickH.match_1.eq_unfold⟩
 
 /-- The dependency under the range-less `Box.rec.machine`. -/
 theorem machineTarget : True := trivial

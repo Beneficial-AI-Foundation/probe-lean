@@ -325,9 +325,9 @@ theorem NP.brecOn_01 : True := trivial
 class inductive CP : Nat → Prop
   | base : CP 0
   | step (n : Nat) : CP n → CP (n + 1)
-theorem CP.brecOn (h : CP 0) : CP 0 := h
-inductive CP.below : Prop
-  | mk
+inductive CP.below : CP 0 → Prop
+  | mk (h : CP 0) : CP.below h
+theorem CP.brecOn (h : CP 0) (_ : CP.below h) : CP 0 := h
 
 /-- A hand-written `early.eq_9` written before `early`: Lean checks only `eq_1`,
     `eq_def` and `eq_unfold` when it declares `early`. -/

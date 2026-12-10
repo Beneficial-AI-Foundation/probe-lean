@@ -75,6 +75,13 @@ private def otherModulePrivates (env : Environment) (p : Name) : Array Name :=
       let q := mkPrivateNameCore m u
       if q != p && env.contains q then some q else none
 
+/-- Whether the type of `n` names `p`. The statement of a generated companion is
+    about its parent: `f.eq_1 : f [] = 0`, `T.below : ... → T ... → Prop`. A
+    hand-written declaration with such a name can be written before its parent
+    exists, and then its type cannot name it. -/
+def typeMentions (env : Environment) (n p : Name) : Bool :=
+  (env.find? n).any fun ci => ci.type.getUsedConstants.contains p
+
 /-- Whether `n = _private.L.0.x.s` is an equation lemma (`eq_N`, `eq_def`,
     `eq_unfold`) that module `L` realized for a private definition or matcher
     `_private.M.0.x` of another module `M`. Lean names the lemma with the main module
@@ -88,7 +95,8 @@ private def isOtherModulePrivateEqn (env : Environment) (n : Name) : Bool :=
     (privatePrefix? p).isSome &&
     (Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") &&
     (otherModulePrivates env p).any fun q =>
-      isRegisteredMatcher env q || (env.find? q matches some (.defnInfo _))
+      (isRegisteredMatcher env q || (env.find? q matches some (.defnInfo _))) &&
+        typeMentions env n q
   | _ => false
 
 /-- For a private name `_private.M.0.x`, `env` with main module `M`; otherwise `env`.
@@ -130,13 +138,6 @@ private def isInductiveCompanionName (s : String) : Bool :=
     rule does not reach it. -/
 private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
 
-/-- Whether the type of `n` names `p`. The statement of a generated companion is
-    about its parent: `f.eq_1 : f [] = 0`, `T.below : ... → T ... → Prop`. A
-    hand-written declaration with such a name can be written before its parent
-    exists, and then its type cannot name it. -/
-def typeMentions (env : Environment) (n p : Name) : Bool :=
-  (env.find? n).any fun ci => ci.type.getUsedConstants.contains p
-
 /-- Whether `name` is registered as a type class. `Lean.isClass` reads the state of
     `classExtension`, which is empty without `loadExts`, so this reads the entries of
     the declaring module (as `isRegisteredInstance` does). A name of the current file
@@ -145,6 +146,32 @@ def isRegisteredClass (env : Environment) (name : Name) : Bool :=
   match env.getModuleIdxFor? name with
   | some modIdx => (classExtension.getModuleEntries env modIdx).any (·.name == name)
   | none => Lean.isClass env name
+
+/-- The binder names of a `forall` type, outermost first. -/
+private def forallBinderNames : Expr → Array Name
+  | .forallE n _ b _ => #[n] ++ forallBinderNames b
+  | _ => #[]
+
+/-- Whether `n` has the signature that `IndPredBelow.mkBelow` gives the `below` or
+    `brecOn` of a predicate `v` whose block has `k` motives (its types and nested
+    types): the parameters of `v`, the motives (`motive`, or `motive_1` to
+    `motive_k`), the indices and the major premise, and for `brecOn` then `F_1` to
+    `F_k`. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain, parametric, mutual and
+    nested predicates. A hand-written lookalike such as `C.brecOn (h : C 0) : C 0`
+    does not have it. -/
+private def hasIndPredBelowShape (env : Environment) (n : Name) (v : InductiveVal)
+    (isBRecOn : Bool) : Bool :=
+  let k := v.all.length + v.numNested
+  let pre := v.numParams
+  let motive (i : Nat) : Name := if k == 1 then `motive else .mkSimple s!"motive_{i + 1}"
+  match env.find? n with
+  | some ci =>
+    let bs := forallBinderNames ci.type
+    let major := pre + k + v.numIndices
+    bs.size == major + 1 + (if isBRecOn then k else 0) &&
+    (List.range k).all (fun i => bs[pre + i]? == some (motive i)) &&
+    (!isBRecOn || (List.range k).all fun i => bs[major + 1 + i]? == some (.mkSimple s!"F_{i + 1}"))
+  | none => false
 
 /-- Whether `n` is the `below` inductive or the `brecOn` theorem that Lean makes for
     a recursive inductive predicate (`Lean.Meta.IndPredBelow.mkBelow`): `T.below` of
@@ -160,8 +187,9 @@ def isRegisteredClass (env : Environment) (name : Name) : Bool :=
     stays: the index must be written as Lean writes it (`Nat.repr`). Lean makes
     neither for a `class inductive` (`Lean.Elab.MutualInductive`), where a human can
     write `C.brecOn : True`. So the test also requires the type of `n` to name `T`
-    (`typeMentions`), as the type of every generated `below` and `brecOn` does, and
-    the type of a `brecOn` to name `T.below`. -/
+    (`typeMentions`), as the type of every generated `below` and `brecOn` does, the
+    type of a `brecOn` to name `T.below`, and the signature that Lean gives them
+    (`hasIndPredBelowShape`). -/
 private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   match n with
   | .str p s =>
@@ -171,9 +199,10 @@ private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
         v.all.head? == some p && (t.toString.toNat?).any fun k =>
           1 ≤ k && k ≤ v.numNested && toString k == t.toString
       v.isRec && !v.isUnsafe && typeMentions env n p &&
-      (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _)) ||
+      (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _) &&
+         hasIndPredBelowShape env n v false) ||
        ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _) &&
-         typeMentions env n (p ++ `below)))
+         typeMentions env n (p ++ `below) && hasIndPredBelowShape env n v true))
     | _ => false
   | _ => false
 
@@ -194,7 +223,8 @@ Records that only Lean writes decide first:
    (`isIndPredBelow`).
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
    (`Lean.Meta.declFromEqLikeName`), a `member`. With a range, its type must name
-   `f` (`typeMentions`), and `f` must not be a matcher. Lean rejects a hand-written
+   `f` (`typeMentions`). Under a matcher it must also be a numbered `eq_N` in the
+   private form that Lean gives matcher equations. Lean rejects a hand-written
    `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
    and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
    human can write `m.match_1.eq_unfold`, and its type can name the matcher.
@@ -235,8 +265,10 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if env.find? n matches some (.recInfo _) then some .member
   else if isIndPredBelow env n then some .member
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
-  else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, _) =>
-      !hasRange || (typeMentions env n f && !isRegisteredMatcher env f) then some .member
+  else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, sfx) =>
+      !hasRange || (typeMentions env n f &&
+        (!isRegisteredMatcher env f ||
+          ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx))) then some .member
   else if hasRange then none
   else if both isReservedName then some .auxiliary
   else if isOtherModulePrivateEqn env n then some .member
