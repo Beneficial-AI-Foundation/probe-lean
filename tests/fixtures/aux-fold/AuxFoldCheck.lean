@@ -378,12 +378,15 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
      deps.contains "probe:Gen.Flag.below" && !deps.contains "probe:Gen.Ev.below")
   check fs "the documented Gen.gsize.eq_1 is not an atom"
     (data.getObjVal? "probe:Gen.gsize.eq_1").toOption.isNone
-  for atom in ["probe:Gen.CP.brecOn", "probe:Gen.NP.brecOn_01"] do
+  for atom in ["probe:Gen.CP.brecOn", "probe:Gen.NP.brecOn_01", "probe:Gen.early.eq_9",
+      "probe:Gen.pickH.match_1.eq_unfold"] do
     check fs s!"the hand-written {atom} is an atom of kind theorem"
       (kindOf data atom == some "theorem")
-  check fs "Gen.useReserved lists CP.brecOn and NP.brecOn_01 and not gsize.eq_1"
+  check fs "Gen.useReserved lists the hand-written lookalikes and not gsize.eq_1"
     (let deps := depsOf data "probe:Gen.useReserved" "dependencies"
      deps.contains "probe:Gen.CP.brecOn" && deps.contains "probe:Gen.NP.brecOn_01" &&
+       deps.contains "probe:Gen.early.eq_9" &&
+       deps.contains "probe:Gen.pickH.match_1.eq_unfold" &&
        !deps.contains "probe:Gen.gsize.eq_1")
   check fs "Gen.Box.rec.machine is not an atom"
     (data.getObjVal? "probe:Gen.Box.rec.machine").toOption.isNone

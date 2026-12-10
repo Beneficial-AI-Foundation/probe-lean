@@ -329,6 +329,21 @@ theorem CP.brecOn : True := trivial
 inductive CP.below : Prop
   | mk
 
+/-- A hand-written `early.eq_9` written before `early`: Lean checks only `eq_1`,
+    `eq_def` and `eq_unfold` when it declares `early`. -/
+theorem early.eq_9 : True := trivial
+def early : Nat → Nat
+  | 0 => 0
+  | n + 1 => n
+
+/-- A recursive predicate made a class after Lean generated its `below`. -/
+inductive Ev4 : Nat → Prop
+  | zero : Ev4 0
+  | step (n : Nat) : Ev4 n → Ev4 (n + 2)
+/-- Documented generated `below` of a predicate that becomes a class. -/
+add_decl_doc Ev4.below
+attribute [class] Ev4
+
 /-- An enumeration type: `deriving DecidableEq` adds `Color3.ofNat` and
     `Color3.ofNat_ctorIdx` without a declaration range. -/
 inductive Color3 where
@@ -452,6 +467,10 @@ run_cmd do
       human ``GenFixture.CP.brecOn),
     ("a hand-written below under a class predicate is human-written",
       human ``GenFixture.CP.below),
+    ("a hand-written eq_9 written before its definition is human-written",
+      human ``GenFixture.early.eq_9),
+    ("the documented below of a predicate made a class later is a member",
+      mem ``GenFixture.Ev4.below),
     ("a derived enum ofNat is auxiliary", aux `GenFixture.Color3.ofNat),
     ("a derived enum ofNat_ctorIdx is auxiliary", aux `GenFixture.Color3.ofNat_ctorIdx),
     ("imported: OfNat.ofNat is human-written", human ``OfNat.ofNat),

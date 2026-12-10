@@ -550,14 +550,15 @@ A declaration is generated when one of these rules holds, in this order:
 3. Lean tagged it as an auxiliary recursor (`casesOn`, `recOn`, `brecOn`, `below`) or as a
    `noConfusion`, or it is a recursor (`X.rec`), or it is the `below` inductive or the `brecOn`
    theorem of a recursive inductive predicate (`below_N` and `brecOn_N` only for the `N` that Lean
-   makes for a nested type, written as Lean writes it: `brecOn_1`, not `brecOn_01`). Lean does
-   not tag the last two, but it makes them for every such predicate that is not a
-   `class inductive`, and nobody else can declare those names.
-4. It is a name that Lean reserves: an equation lemma of a definition (`eq_N`, `eq_def`,
-   `eq_unfold`) or a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
-   `fun_cases`). Lean rejects a hand-written declaration with such a name ("is a reserved name").
+   makes for a nested type, written as Lean writes it: `brecOn_1`, not `brecOn_01`), and its
+   type names the predicate. Lean does not tag the last two, but it makes them for every such
+   predicate that is not a `class inductive`, and nobody else can declare those names.
+4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`). With a range,
+   its type must also name `f`. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),
+   but a `theorem f.eq_99 : True` written before `f` passes.
 5. It has no declaration range, and its name has a form that Lean generates: an equation lemma
-   of a matcher, a constructor lemma (`inj`,
+   of a matcher, a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
+   `fun_cases`), a constructor lemma (`inj`,
    `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
    `ctorElim`, `below_N`, ...) or a helper of `deriving DecidableEq` (`ofNat`) under an inductive type, or `casesOn` or `functor_unfold` under
    a `coinductive` predicate.
