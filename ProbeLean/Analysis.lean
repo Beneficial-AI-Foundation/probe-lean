@@ -176,18 +176,20 @@ private def forallBinderNames : Expr → Array Name
     `brecOn` of a predicate `v` whose block has `k` motives (its types and nested
     types): the parameters of `v`, the motives (`motive`, or `motive_1` to
     `motive_k`), the indices and the major premise, and for `brecOn` then `F_1` to
-    `F_k`. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain, parametric, mutual and
-    nested predicates. A hand-written lookalike such as `C.brecOn (h : C 0) : C 0`
+    `F_k`. `numIndices` is the index count of the type that `n` recurses on: that of
+    `v`, or for `below_N` and `brecOn_N` that of the recursor `rec_N` of the nested
+    type, which can differ. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain,
+    parametric, mutual and nested predicates. A hand-written lookalike such as `C.brecOn (h : C 0) : C 0`
     does not have it. -/
 private def hasIndPredBelowShape (env : Environment) (n : Name) (v : InductiveVal)
-    (isBRecOn : Bool) : Bool :=
+    (isBRecOn : Bool) (numIndices : Nat) : Bool :=
   let k := v.all.length + v.numNested
   let pre := v.numParams
   let motive (i : Nat) : Name := if k == 1 then `motive else .mkSimple s!"motive_{i + 1}"
   match env.find? n with
   | some ci =>
     let bs := forallBinderNames ci.type
-    let major := pre + k + v.numIndices
+    let major := pre + k + numIndices
     bs.size == major + 1 + (if isBRecOn then k else 0) &&
     (List.range k).all (fun i => bs[pre + i]? == some (motive i)) &&
     (!isBRecOn || (List.range k).all fun i => bs[major + 1 + i]? == some (.mkSimple s!"F_{i + 1}"))
@@ -215,14 +217,25 @@ private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   | .str p s =>
     match env.find? p with
     | some (.inductInfo v) =>
-      let indexOk (pre : String) := (s.dropPrefix? pre).any fun t =>
-        v.all.head? == some p && (t.toString.toNat?).any fun k =>
-          1 ≤ k && k ≤ v.numNested && toString k == t.toString
+      -- The index `k` of `below_k` or `brecOn_k`, if valid: written as Lean writes it,
+      -- `1 ≤ k ≤ numNested`, under the first type of the block.
+      let index (pre : String) : Option Nat := (s.dropPrefix? pre).bind fun t =>
+        (t.toString.toNat?).filter fun k =>
+          v.all.head? == some p && 1 ≤ k && k ≤ v.numNested && toString k == t.toString
+      -- The index count of the type that `n` recurses on (`hasIndPredBelowShape`).
+      let indices (k : Option Nat) : Option Nat := match k with
+        | none => some v.numIndices
+        | some k => match env.find? (p.str s!"rec_{k}") with
+          | some (.recInfo r) => some r.numIndices
+          | _ => none
+      let shape (isBRecOn : Bool) (k : Option Nat) :=
+        (indices k).any (hasIndPredBelowShape env n v isBRecOn)
+      let belowK := if s == "below" then some none else (index "below_").map some
+      let brecK := if s == "brecOn" then some none else (index "brecOn_").map some
       v.isRec && !v.isUnsafe && typeMentions env n p &&
-      (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _) &&
-         hasIndPredBelowShape env n v false) ||
-       ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _) &&
-         typeMentions env n (p ++ `below) && hasIndPredBelowShape env n v true))
+      ((belowK.any fun k => env.find? n matches some (.inductInfo _) && shape false k) ||
+       (brecK.any fun k => env.find? n matches some (.thmInfo _) &&
+         typeMentions env n (p ++ `below) && shape true k))
     | _ => false
   | _ => false
 
@@ -1557,6 +1570,26 @@ structure FoldState where
   /-- Dependency entries the fold added (the recovered edges). -/
   addedEdges : Nat := 0
 
+/-- The definition `f` of a generated equation lemma `f.eq_N`, `f.eq_def` or
+`f.eq_unfold` (a `member`), also when the lemma is the private copy that another
+module realizes. `none` for any other constant.
+
+The output keeps no edge to the lemma, and the fold does not look through it. But
+the lemma's proof unfolds `f`, so the kernel walk reaches every `sorry` under `f`
+from a theorem that names only `f.eq_5`. The fold adds an edge to `f` instead, so
+that the graph has that path too (`FoldWalk.memberParent`). -/
+def equationParent (env : Environment) (n : Name) : Option Name :=
+  match n with
+  | .str p s =>
+    if !(Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") then none
+    else if generatedKind env n != some .member then none
+    else
+      let isDef (q : Name) := env.find? q matches some (.defnInfo _)
+      if isDef p then some p
+      else if isDef (privateToUserName p) then some (privateToUserName p)
+      else (otherModulePrivates env p).find? isDef
+  | _ => none
+
 /-- A traversal policy: the out-edges to follow and how to classify what they
 reach. Bundling the two means a caller cannot supply a `children` from one policy
 and a `classify` from another.
@@ -1569,6 +1602,9 @@ run alongside one walk (`ProbeLean/Atomize.lean`). -/
 structure FoldWalk where
   children : Name → Array Name
   classify : Name → DepClass
+  /-- The definition whose equation lemma a `.ignored` constant is
+      (`equationParent`). The fold adds an edge to it when it is a target. -/
+  memberParent : Name → Option Name := fun _ => none
 
 /-- The production traversal policy: full reachability under the project filter.
 The edges are `constChildrenEmitted`: a node's type *and* value constants, as
@@ -1577,7 +1613,8 @@ taint walk's. -/
 def FoldWalk.ofEnv (env : Environment) (isProjectMember : Name → Bool)
     (isEmitted : Name → Bool := fun _ => false) : FoldWalk :=
   { children := constChildrenEmitted env
-    classify := fun n => classifyFoldCandidate env isProjectMember n isEmitted }
+    classify := fun n => classifyFoldCandidate env isProjectMember n isEmitted
+    memberParent := equationParent env }
 
 /-- Project-emitted constants reachable from `n` through foldable nodes only.
 
@@ -1644,7 +1681,9 @@ private partial def foldedDepsCore (w : FoldWalk) (n : Name) :
       acc := acc ++ sub
       unless subCacheable do cacheable := false
     | .unresolved => modify fun s => { s with unresolved := s.unresolved.insert ch }
-    | .ignored => pure ()
+    | .ignored =>
+      if let some f := w.memberParent ch then
+        if w.classify f == .emitted then acc := acc.push f
   let targets := sortDedupNames acc
   if cacheable then
     modify fun s => { s with cache := s.cache.insert n targets }
@@ -1670,7 +1709,10 @@ def foldOccurrences (w : FoldWalk) (raw : Array Name) : StateM FoldState (Array 
     match w.classify d with
     | .foldable => acc := acc ++ (← foldedDepsFrom w d)
     | .unresolved => modify fun s => { s with unresolved := s.unresolved.insert d }
-    | _ => pure ()
+    | .ignored =>
+      if let some f := w.memberParent d then
+        if w.classify f == .emitted then acc := acc.push f
+    | .emitted => pure ()
   return acc
 
 /-- Additive fold of one dependency list.
