@@ -376,6 +376,10 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
   check fs "Gen.useBelow lists Gen.Flag.below and not Gen.Ev.below"
     (let deps := depsOf data "probe:Gen.useBelow" "dependencies"
      deps.contains "probe:Gen.Flag.below" && !deps.contains "probe:Gen.Ev.below")
+  check fs "the hand-written Gen.CP.below is an atom of kind inductive"
+    (kindOf data "probe:Gen.CP.below" == some "inductive")
+  check fs "the documented private matcher equation of Gen.pickH is not an atom"
+    (data.getObjVal? "probe:_private.Demo.Generated.0.Gen.pickH.match_1.eq_1").toOption.isNone
   check fs "the documented Gen.gsize.eq_1 is not an atom"
     (data.getObjVal? "probe:Gen.gsize.eq_1").toOption.isNone
   for atom in ["probe:Gen.CP.brecOn", "probe:Gen.NP.brecOn_01", "probe:Gen.early.eq_9",

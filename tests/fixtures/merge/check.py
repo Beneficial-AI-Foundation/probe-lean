@@ -138,6 +138,11 @@ def main():
     check("Nat.rec.user, range-less in its owner under a recursor, is an atom located in "
           "Merge/FixRestate.lean",
           data.get(rec_user, {}).get("code-path") == "Merge/FixRestate.lean")
+    rdef = data.get("probe:recUserDef", {}).get("dependencies", [])
+    check("recUserDef reaches the emitted Nat.rec.user through its auxiliary proof",
+          rec_user in rdef)
+    check("recUserDef does not list recUserTarget (the fold stops at the atom)",
+          "probe:recUserTarget" not in rdef)
     check("recUserCaller lists Nat.rec.user",
           rec_user in data.get("probe:recUserCaller", {}).get("term-dependencies", [])
           and rec_user in data.get("probe:recUserCaller", {}).get("dependencies", []))
