@@ -234,15 +234,25 @@ names them.
 Only names of the block are taken from the stored body. The rest of the body is
 not used, because the compiled value can lack a constant that the source body names:
 a `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would
-make the graph disagree with the kernel walk. The functions of a block share one
-compiled body, so the kernel walk taints all of them or none of them, and an edge
-between two of them cannot make the graph disagree with the walk. -/
-def blockCalleesOf (env : Environment) (info : ConstantInfo) : Array Name :=
+make the graph disagree with the kernel walk.
+
+`tainted` is the kernel walk's verdict (`TaintResult.tainted`). An edge to a
+tainted function of the block is kept only if `info` is tainted too. The functions of
+a block share one compiled body, but each one also has its own signature, and the
+walk can find a `sorry` through the signature of one function only. An edge from a
+clean function to it would make the graph disagree with the walk (`check-graph.py`:
+"graph says tainted, oracle says clean"). The default taints nothing and keeps every
+edge. -/
+def blockCalleesOf (env : Environment) (info : ConstantInfo)
+    (tainted : Name → Bool := fun _ => false) : Array Name :=
   match info with
   | .defnInfo _ => match storedEqnInfoOf env info.name with
     | some (body, block) =>
       if block.size ≤ 1 then #[]
-      else body.getUsedConstants.filter fun c => c != info.name && block.contains c
+      else
+        let hostTainted := tainted info.name
+        body.getUsedConstants.filter fun c =>
+          c != info.name && block.contains c && (hostTainted || !tainted c)
     | none => #[]
   | _ => #[]
 
@@ -484,13 +494,14 @@ structure DeclInfo where
   stepProgramHead : Option Name := none
 
 /-- Analyze a single declaration. `modNames` is `env.allImportedModuleNames`, fetched
-    once by the caller (see `moduleNameOf`). -/
+    once by the caller (see `moduleNameOf`). `tainted` is the kernel walk's verdict,
+    for `blockCalleesOf`. -/
 def analyzeDecl (env : Environment) (modNames : Array Name) (name : Name) (info : ConstantInfo)
-    : DeclInfo :=
+    (tainted : Name → Bool := fun _ => false) : DeclInfo :=
   let displayName := getDisplayName name
   let moduleName := moduleNameOf modNames env name |>.getD .anonymous
   let kind := getDeclKind env name info
-  let deps := getDependencies info (ctorTypesOf env info) (blockCalleesOf env info)
+  let deps := getDependencies info (ctorTypesOf env info) (blockCalleesOf env info tainted)
   let sourceInfo := getDeclSourceLoc env name
   { name, displayName, moduleName, kind,
     dependencies := deps.all,
@@ -681,11 +692,12 @@ def isSourceVisible (env : Environment) (name : Name) (info : ConstantInfo) : Bo
 def mergedDeclInfo (env : Environment) (modNames : Array Name) (selFilter : ProjectFilter)
     (name : Name) (info : ConstantInfo) (versions : Array (Name × ConstantInfo))
     (rangeIn : Name → Option CodeTextInfo := fun m => declSourceLocIn env m name)
+    (tainted : Name → Bool := fun _ => false)
     : Option DeclInfo := do
   let isSelected (m : Name) := match env.getModuleIdx? m with
     | some idx => selFilter.moduleIdxs.contains idx.toNat
     | none => false
-  let base := analyzeDecl env modNames name info
+  let base := analyzeDecl env modNames name info tainted
   let (moduleName, sourceInfo) ←
     if selFilter.contains env name && (rangeIn base.moduleName).isSome then
       some (base.moduleName, rangeIn base.moduleName)
@@ -695,7 +707,7 @@ def mergedDeclInfo (env : Environment) (modNames : Array Name) (selFilter : Proj
   -- co-import check rejects two definitions of one name, so in practice no
   -- version adds anything here.
   let deps := versions.map fun (_, ci) =>
-    getDependencies ci (ctorTypesOf env ci) (blockCalleesOf env ci)
+    getDependencies ci (ctorTypesOf env ci) (blockCalleesOf env ci tainted)
   let typeDependencies := sortDedupNames (deps.flatMap (·.typeDeps))
   let termDependencies := sortDedupNames (deps.flatMap (·.termDeps))
   return { base with moduleName, sourceInfo, typeDependencies, termDependencies,
@@ -705,22 +717,23 @@ def mergedDeclInfo (env : Environment) (modNames : Array Name) (selFilter : Proj
     constants whose module is selected by `selFilter`. `merged` holds the names that
     several project modules declare, with each module's version. Such a name is
     emitted when a selected declaring module registers a range for it (see
-    `mergedDeclInfo`).
+    `mergedDeclInfo`). `tainted` is the kernel walk's verdict, for `blockCalleesOf`.
     Sorted by name (P14). -/
 def getProjectDeclsFrom (env : Environment) (consts : Array (Name × ConstantInfo))
     (selFilter : ProjectFilter)
-    (merged : Std.HashMap Name (Array (Name × ConstantInfo)) := {}) : Array DeclInfo := Id.run do
+    (merged : Std.HashMap Name (Array (Name × ConstantInfo)) := {})
+    (tainted : Name → Bool := fun _ => false) : Array DeclInfo := Id.run do
   let modNames := env.allImportedModuleNames
   let mut decls : Array DeclInfo := #[]
   for (name, info) in consts do
     match merged[name]? with
     | some versions =>
       if !isEmittableShape name info then continue
-      if let some d := mergedDeclInfo env modNames selFilter name info versions then
+      if let some d := mergedDeclInfo env modNames selFilter name info versions (tainted := tainted) then
         decls := decls.push d
     | none =>
       if selFilter.contains env name && isSourceVisible env name info then
-        decls := decls.push (analyzeDecl env modNames name info)
+        decls := decls.push (analyzeDecl env modNames name info tainted)
   decls.qsort fun a b => a.name.toString < b.name.toString
 
 /-- The lexical state `stripLine` carries from one source line to the next. The

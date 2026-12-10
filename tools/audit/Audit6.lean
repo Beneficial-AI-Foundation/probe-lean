@@ -173,6 +173,9 @@ def main (args : List String) : IO Unit := do
       | .defnInfo v =>
         -- A function of a recursive block adds the other functions of the block that
         -- its stored source body names, as `blockCalleesOf` does (issue #172).
+        -- `extract` also drops an edge from a clean function to a tainted one. This
+        -- script has no taint verdict, but a function of the block is never reached
+        -- through the fold, so the extra direct names change no row.
         v.value.getUsedConstants ++ (storedBlock env name).elim #[] fun (b, block) =>
           b.getUsedConstants.filter fun d => d != name && block.contains d
       | _ => (valueOf ci).elim #[] Expr.getUsedConstants

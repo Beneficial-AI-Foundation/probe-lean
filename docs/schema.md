@@ -282,8 +282,10 @@ Only these names come from the stored body, and nothing is removed:
 - The compiled value can lack a constant that the source body names, because a
   `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would make the graph
   disagree with the kernel walk.
-- The functions of a block share one compiled body, so the kernel walk taints all of them or
-  none of them. An edge between two of them cannot make the graph disagree with the walk.
+- The functions of a block share one compiled body, but each one has its own signature, and the
+  kernel walk can find a `sorry` through the signature of one function only. So an edge to a
+  function that the walk taints is added only if the function that calls it is tainted too.
+  Otherwise the graph would reach a `sorry` that the walk does not reach from the caller.
 - The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
   dependencies that the kernel checks, and they stay.
 

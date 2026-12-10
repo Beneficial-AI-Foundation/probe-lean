@@ -540,12 +540,16 @@ def checkAxiomsReport (fs : Failures) (path : String) (helperHasRange ownSorryDi
     (has "  mutBad [direct]" && has "  mutIgnore_bad")
   check fs "ppEven and ppOdd are not listed"
     (!has "  ppEven" && !has "  ppOdd")
-  let mutualHelpers := lines.filter fun l => l.startsWith "  ppEven." || l.startsWith "  ppOdd."
-  check fs "every listed helper of ppEven's block is not emitted"
+  check fs "sigBad is listed as direct, BadNat and sigG are listed, sigF is not"
+    (has "  sigBad [direct]" && has "  BadNat" && has "  sigG" && !has "  sigF")
+  let mutualHelpers := lines.filter fun l => l.startsWith "  ppEven." || l.startsWith "  ppOdd." ||
+    l.startsWith "  sigF." || l.startsWith "  sigG."
+  check fs "every listed helper of the ppEven and sigF blocks is not emitted"
     (mutualHelpers.all (·.endsWith " [not emitted]"))
   -- 24 constants before `ownSorry`; it adds itself, plus its auxiliary when abstracted.
-  -- `Demo.StmtTaint` adds 5, `Demo.Mutual` 2 plus the helpers of `ppEven`'s block.
-  let expectedTainted := 31 + mutualHelpers.size + (if ownSorryDirect then 1 else 2)
+  -- `Demo.StmtTaint` adds 5, `Demo.Mutual` 5 plus the generated helpers of the
+  -- `ppEven` and `sigF` blocks.
+  let expectedTainted := 34 + mutualHelpers.size + (if ownSorryDirect then 1 else 2)
   check fs "the count line matches"
     (allLines.contains s!"{expectedTainted} constant(s) rest on an unexcused project sorry:")
   check fs s!"the tainted section lists exactly {expectedTainted} constants" (lines.size == expectedTainted)

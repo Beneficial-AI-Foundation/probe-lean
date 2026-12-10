@@ -99,3 +99,24 @@ def ppOdd : Nat → Nat
   | n + 1 => ppEven n
 termination_by n => n
 end
+
+/-- A definition with `sorry`. Only the signature of `sigG` uses it. -/
+def sigBad : Nat := sorry
+
+/-- `Nat`, written through `sigBad`. -/
+def BadNat : Type := (fun _ : Nat => Nat) sigBad
+
+-- A block whose functions differ in taint: the kernel walk finds the `sorry` through
+-- the signature of `sigG` only, so `sigF` is clean. `extract` keeps the edge from the
+-- tainted `sigG` to `sigF` and drops the edge from the clean `sigF` to `sigG`, so the
+-- graph agrees with the walk.
+mutual
+def sigF (x : Nat) : Nat → Nat
+  | 0 => x
+  | n + 1 => sigG x n
+termination_by structural n => n
+def sigG (x : BadNat) : Nat → Nat
+  | 0 => x
+  | n + 1 => sigF x n
+termination_by structural n => n
+end

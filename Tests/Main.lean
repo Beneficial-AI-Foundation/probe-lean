@@ -5224,6 +5224,12 @@ run_cmd do
       (blockCalleesOf env (info half)).isEmpty),
     ("blockCalleesOf takes only names of the block: wfEven gets [wfOdd]",
       blockCalleesOf env (info `RecBodyEnv.wfEven) == #[wfOdd]),
+    ("taint: a clean function gets no edge to a tainted one",
+      (blockCalleesOf env (info `RecBodyEnv.wfEven) (· == wfOdd)).isEmpty),
+    ("taint: a tainted function keeps its edge to a tainted one",
+      blockCalleesOf env (info `RecBodyEnv.wfEven) (fun _ => true) == #[wfOdd]),
+    ("taint: a tainted function keeps its edge to a clean one",
+      blockCalleesOf env (info `RecBodyEnv.wfEven) (· == `RecBodyEnv.wfEven) == #[wfOdd]),
     ("precondition: the stored body of ppEven names ppDrop",
       (storedEqnInfoOf env `RecBodyEnv.ppEven).any (·.1.getUsedConstants.contains `RecBodyEnv.ppDrop)),
     ("precondition: the compiled ppEven block does not name ppDrop",
@@ -5258,7 +5264,7 @@ def testRecursiveBodyDeps (result : TestResult) : IO TestResult := do
     ((deps.termDeps.filter (· == `Test.hidden)).size == 1) result
   -- Guard against the environment-backed block silently vanishing.
   result ← test "stored-body environment checks were generated"
-    (recBodyEnvChecks.size == 21) result
+    (recBodyEnvChecks.size == 24) result
   for (name, ok) in recBodyEnvChecks do
     result ← test name ok result
   return result

@@ -270,6 +270,15 @@ def checkMutualOutput (fs : Failures) (data : Json) : IO Unit := do
     check fs s!"ppEven does not list {dep}"
       (!(depsOf data "probe:ppEven" "dependencies").contains s!"probe:{dep}")
   check fs "mutBad is unverified" (statusOf data "probe:mutBad" == some "unverified")
+  -- A block whose functions differ in taint: an edge to a tainted function is kept
+  -- only from a tainted one.
+  check fs "sigF is transitively-verified and sigG is tainted"
+    (statusOf data "probe:sigF" == some "transitively-verified" &&
+      statusOf data "probe:sigG" == some "verified")
+  check fs "the clean sigF does not list the tainted sigG"
+    (!(depsOf data "probe:sigF" "dependencies").contains "probe:sigG")
+  check fs "the tainted sigG lists sigF"
+    ((depsOf data "probe:sigG" "term-dependencies").contains "probe:sigF")
   for host in ["wfEven", "stEven", "treeSize", "lrA", "wfHalf", "ppEven", "modEven"] do
     check fs s!"{host} is transitively-verified"
       (statusOf data s!"probe:{host}" == some "transitively-verified")

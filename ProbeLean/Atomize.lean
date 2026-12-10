@@ -493,6 +493,7 @@ def runAnalysisViaLakeEnv (projectPath : System.FilePath) (pp : PreparedProject)
   let (pt, attrs) ← computeProjectTaint env projectPath pFilter fileCache pathCache consts
     (moduleCount := pp.headers.size) (computeAssumptions := computeAssumptions)
   let decls := getProjectDeclsFrom env consts selFilter pt.mergedVersions
+    (tainted := pt.taint.tainted.contains)
   IO.println s!"Found {decls.size} declarations"
   IO.println (formatTaintSummary pt)
   IO.println (formatTagSetLine pt.tagSet)
