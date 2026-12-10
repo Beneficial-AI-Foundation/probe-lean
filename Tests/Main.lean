@@ -325,7 +325,7 @@ theorem NP.brecOn_01 : True := trivial
 class inductive CP : Nat → Prop
   | base : CP 0
   | step (n : Nat) : CP n → CP (n + 1)
-theorem CP.brecOn : True := trivial
+theorem CP.brecOn (h : CP 0) : CP 0 := h
 inductive CP.below : Prop
   | mk
 

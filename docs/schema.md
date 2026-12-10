@@ -554,7 +554,7 @@ A declaration is generated when one of these rules holds, in this order:
    type names the predicate. Lean does not tag the last two, but it makes them for every such
    predicate that is not a `class inductive`, and nobody else can declare those names.
 4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`). With a range,
-   its type must also name `f`. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),
+   its type must also name `f`, and `f` must not be a matcher. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),
    but a `theorem f.eq_99 : True` written before `f` passes.
 5. It has no declaration range, and its name has a form that Lean generates: an equation lemma
    of a matcher, a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
@@ -572,7 +572,9 @@ Lean records a declaration range for every declaration in the source. So rules 5
 apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
 under a `Prop`-valued inductive type. Rules 1 to 4 do not depend on the range. Some generated
 declarations have a range: `add_decl_doc T.below` and `add_decl_doc f.eq_1` give the generated
-`T.below` and `f.eq_1` one, and rules 3 and 4 still catch them. For a theorem that several
+`T.below` and `f.eq_1` one, and rules 3 and 4 still catch them. A generated declaration that only the name rules catch stays an atom when it
+gets a range this way, for example `add_decl_doc T.ctorIdx` or `add_decl_doc f.congr_simp`.
+For a theorem that several
 project modules declare, the range is the one of the selected module that `extract` emits it
 from, not the one of the module that the importer kept. The `ext` and `ext_iff` lemmas of `@[ext]` also have a range. No rule catches
 them, so they stay atoms.
