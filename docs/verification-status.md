@@ -77,24 +77,27 @@ every toolchain. `tools/audit/compare-extract.py --status-policy taint` accepts 
 The walk reads the compiled code. Lean compiles a recursive `mutual` block so that the compiled
 code of each function holds the bodies of all functions of the block (see
 [Recursive definitions](schema.md#recursive-definitions)). So a `sorry` in the body of one function
-taints every function of the block. Where the `sorry` lands depends on the kind of recursion,
-checked on Lean 4.28.0-rc1:
+taints every function of the block. Which constant carries the `sorry` depends on the kind of
+recursion and on the elaborator, checked on Lean 4.28.0-rc1:
 
-- Structural recursion: the `brecOn` term of each function holds the `sorry`, so every function
-  of the block is a direct carrier and reads `"unverified"`.
-- Well-founded recursion: the `sorry` is in the hidden function `f._mutual`, which is never an
-  atom. Every function of the block reads `"verified"` with `"status-origin": "kernel-taint"`, and
-  `tools/audit/check-graph.py` prints a `Divergence(graph)` line for each of them, as for
-  `f._proof_1` above.
+- Structural recursion with a `sorry` that stays inline: the `brecOn` term of each function holds
+  it, so every function of the block is a direct carrier and reads `"unverified"`.
+- A `sorry` in a constant that is never an atom: the hidden function `f._mutual` of well-founded
+  recursion, the body `f.mutual` of `partial_fixpoint`, or an abstracted proof `f._proof_N` (also
+  under structural recursion). Every function of the block reads `"verified"` with
+  `"status-origin": "kernel-taint"`, and `tools/audit/check-graph.py` prints a `Divergence(graph)`
+  line for each of them that no other path explains, as for `f._proof_1` above.
 
 A `sorry` that only the signature of one function reaches taints only that function.
 
 The edges between the functions of a block (issue #172) do not change the status. They only add
 to the graph, so they remove no path that the graph check follows. They also add no path to a
 `sorry` that the walk does not reach: `extract` adds an edge to a tainted function only from a
-tainted function, and never adds an edge that the fold would follow. So the graph check reports the same
-divergences with and without these edges, with one exception. If the fold already makes the graph tainted at a function of the block where the
-walk finds it clean, that divergence also appears at the functions of the block that call it.
+tainted function, and never adds an edge that the fold would follow. So they add no divergence,
+with one exception: if the fold already makes the graph tainted at a function of the block where
+the walk finds it clean, that divergence also appears at the functions of the block that call it.
+They can remove a divergence: a tainted function that had no graph path to a `sorry` can get one
+through a tainted function of its block.
 
 ## Graph check
 

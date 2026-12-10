@@ -215,8 +215,8 @@ definitions that a `module` file does not expose. A constant elaborated in the
 current file (unit tests) is read from the state.
 
 Lean registers an entry for each function of a block that it compiles by
-structural, well-founded or `partial_fixpoint` recursion, also for a block of one
-function, but none for a theorem or a definition of a `Prop` (`registerEqnsInfo`).
+structural, well-founded or `partial_fixpoint` recursion (`inductive_fixpoint` and
+`coinductive_fixpoint` included), also for a block of one function, but none for a theorem or a definition of a `Prop` (`registerEqnsInfo`).
 A recursive `partial def` or `unsafe def` has no entry. -/
 def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Name) :=
   (Elab.WF.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
@@ -227,8 +227,8 @@ def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Na
 body names, other than `info` itself (`storedEqnInfoOf`). With them, `getDependencies`
 gives the rule of docs/schema.md, section "Recursive definitions": the term
 dependencies of a definition are the constants of its compiled value plus these
-names, never fewer. Empty for any other constant and for a definition without an
-entry.
+names, never fewer. Empty for any other constant (a recursive `opaque` included) and
+for a definition without an entry.
 
 Lean compiles a block of several functions so that the compiled value of a function
 names none of the functions of the block that it calls: a hidden function

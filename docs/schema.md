@@ -223,7 +223,7 @@ where the value comes from: auto (computed from the environment), config
 | `language` | string | auto | Always `"lean"`. |
 | `dependencies` | array | auto | The union of `type-dependencies` and `term-dependencies`. See [Dependency arrays](#dependency-arrays). |
 | `type-dependencies` | array | auto | `probe:` names inside the module filter that the type signature mentions. Folding never adds here. |
-| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. For a function of a recursive block, also the functions of the block that its stored source body names, see [Recursive definitions](#recursive-definitions). See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
+| `term-dependencies` | array | auto | `probe:` names inside the module filter that the body or proof mentions, plus names the fold recovers. For an inductive type, also the names that its constructor signatures mention, except the inductive itself. For a function of a recursive block, also the functions of the block that its stored source body names, after three filters, see [Recursive definitions](#recursive-definitions). See [Auxiliary-dependency folding](#auxiliary-dependency-folding). |
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
 | `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
@@ -282,9 +282,11 @@ that registers one. `code-path` and `code-text` follow `code-module`.
 
 #### Recursive definitions
 
-The rule for a definition that Lean compiles by structural, well-founded or `partial_fixpoint`
-recursion (issue #172): its `term-dependencies` are the edges of its compiled value, plus each
-other function of its recursive block that its stored source body names. The list is never
+The rule for a definition (`def`, `abbrev`, `instance`) that Lean compiles by structural,
+well-founded or `partial_fixpoint` recursion, `inductive_fixpoint` and `coinductive_fixpoint`
+included (issue #172): its `term-dependencies` are the edges of its compiled value, plus each
+other function of its recursive block that its stored source body names, after the three filters
+below. The list is never
 shorter than the list from the compiled value alone. No other name of the stored body is added.
 
 Lean compiles a recursive `mutual` block so that the compiled value of a function does not name
@@ -294,7 +296,8 @@ the other functions of the block:
   wrapper that calls it with a `PSum` value that selects the function to run.
 - Structural recursion compiles each function to a `brecOn` term that holds the bodies of the
   whole block.
-- `partial_fixpoint` packs the block into `f.mutual`.
+- `partial_fixpoint` (and `inductive_fixpoint`, `coinductive_fixpoint`) packs the block into
+  `f.mutual`.
 
 The fold through these terms gives each function the callees of the whole block, but not the
 functions of the block. Lean also stores the source body of each function for its equation
@@ -359,6 +362,8 @@ Not covered:
 - A recursive `unsafe def`. Lean stores no body, and its compiled value names the functions it
   calls.
 - A theorem and a definition whose type is a proposition. Lean stores no body for them.
+- A recursive `opaque` constant. Lean can store a body for it, but `extract` reads stored
+  bodies of definitions only.
 - A recursive block without a declaration range. The fold does not read stored bodies.
 
 ### Relevance
