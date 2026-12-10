@@ -138,6 +138,14 @@ def reachFor (c : Ctx) (raw : Array Name) : Std.HashSet Name := Id.run do
 def sorted (s : Std.HashSet Name) : Array Name :=
   s.toArray.qsort fun a b => a.toString < b.toString
 
+/-- The source body and the functions of the block that Lean stores for the equation
+lemmas of a recursive definition, from any of the three stores. `find?` reads the
+declaring module's entries, so it works without `loadExts`. -/
+def storedBlock (env : Environment) (name : Name) : Option (Expr × Array Name) :=
+  (Elab.WF.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
+  (Elab.Structural.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
+  (Elab.PartialFixpoint.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames))
+
 /-- Render a name the way the artifact does: `probeRef` prints the raw name,
 private prefix kept (`_private.M.0.Bar.foo`). -/
 def render (n : Name) : String := n.toString
@@ -162,6 +170,17 @@ def main (args : List String) : IO Unit := do
       | .inductInfo v =>
         (v.ctors.toArray.flatMap fun k =>
           (env.find? k).elim #[] (·.type.getUsedConstants)).filter (· != name)
+      | .defnInfo v =>
+        -- A function of a recursive block adds the other functions of the block that
+        -- its stored source body names, as `blockCalleesOf` does (issue #172).
+        -- Like `extract`, it adds no function with an internal name or without a
+        -- range, so the fold never follows an added name. `extract` also drops an
+        -- edge from a clean function to a tainted one. This script has no taint
+        -- verdict, but the added names are atoms the fold does not enter, so the
+        -- extra direct names change no row.
+        v.value.getUsedConstants ++ (storedBlock env name).elim #[] fun (b, block) =>
+          b.getUsedConstants.filter fun d => d != name && block.contains d &&
+            !isInternalName d && (declRangeExt.find? env d).isSome
       | _ => (valueOf ci).elim #[] Expr.getUsedConstants
     -- Every recovered edge is a term edge: `type-dependencies` is left exactly
     -- as `partitionDeps` produced it, so the fold cannot perturb `specs`.
