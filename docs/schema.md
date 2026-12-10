@@ -550,25 +550,30 @@ A declaration is generated when one of these rules holds, in this order:
 3. Lean tagged it as an auxiliary recursor (`casesOn`, `recOn`, `brecOn`, `below`) or as a
    `noConfusion`, or it is a recursor (`X.rec`), or it is the `below` inductive or the `brecOn`
    theorem of a recursive inductive predicate (`below_N` and `brecOn_N` only for the `N` that Lean
-   makes for a nested type). Lean does not tag the last two, but it makes them for every such
-   predicate, and nobody else can declare those names.
-4. It has no declaration range, and its name has a form that Lean generates: an equation lemma
-   of a matcher or a definition (`eq_N`, `eq_def`, `eq_unfold`), a name that Lean realizes on
-   demand (`congr_simp`, `hcongr_N`, `induct`, `fun_cases`), a constructor lemma (`inj`,
+   makes for a nested type, written as Lean writes it: `brecOn_1`, not `brecOn_01`). Lean does
+   not tag the last two, but it makes them for every such predicate that is not a
+   `class inductive`, and nobody else can declare those names.
+4. It is a name that Lean reserves: an equation lemma of a definition (`eq_N`, `eq_def`,
+   `eq_unfold`) or a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
+   `fun_cases`). Lean rejects a hand-written declaration with such a name ("is a reserved name").
+5. It has no declaration range, and its name has a form that Lean generates: an equation lemma
+   of a matcher, a constructor lemma (`inj`,
    `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
    `ctorElim`, `below_N`, ...) or a helper of `deriving DecidableEq` (`ofNat`) under an inductive type, or `casesOn` or `functor_unfold` under
    a `coinductive` predicate.
-5. It is the constructor `mk` of a structure.
-6. It has no declaration range, and a parent name is a generated declaration by rules 1 to 4
+6. It is the constructor `mk` of a structure.
+7. It has no declaration range, and a parent name is a generated declaration by rules 1 to 5
    (`X.match_1.splitter`, `Nat.brecOn.go`). For a private name, the parent can also be private
    to another module (`_private.L.0.f.match_1.splitter` under a matcher of module `M`). The `mk` of a structure does not count as a parent:
    a human can write `Point.mk.foo`.
 
-Lean records a declaration range for every declaration in the source. So rules 4 and 6 never
+Lean records a declaration range for every declaration in the source. So rules 5 and 7 never
 apply to a human-written declaration, such as a theorem `Color.rec.user` or a `ctorIdx` theorem
-under a `Prop`-valued inductive type. Rules 1 to 3 do not depend on the range. Some generated
-declarations have a range: `add_decl_doc T.below` gives the generated `T.below` one, and rule 3
-still catches it. The `ext` and `ext_iff` lemmas of `@[ext]` also have a range. No rule catches
+under a `Prop`-valued inductive type. Rules 1 to 4 do not depend on the range. Some generated
+declarations have a range: `add_decl_doc T.below` and `add_decl_doc f.eq_1` give the generated
+`T.below` and `f.eq_1` one, and rules 3 and 4 still catch them. For a theorem that several
+project modules declare, the range is the one of the selected module that `extract` emits it
+from, not the one of the module that the importer kept. The `ext` and `ext_iff` lemmas of `@[ext]` also have a range. No rule catches
 them, so they stay atoms.
 
 Constructors: only the `mk` of a structure is generated. A named structure constructor such as
@@ -581,9 +586,9 @@ lemma that one module realizes for a private definition of another module, such 
 `_private.Init.Data.Array.Lemmas.0.Array.mapM.map.eq_1`.
 
 Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
-uses. Kind `member` is a structural member of a type or definition: rules 3 and 5, equation
+uses. Kind `member` is a structural member of a type or definition: rules 3 and 6, equation
 lemmas, constructor lemmas and companions. The fold does not look through it. Kind `auxiliary`
-is everything else: rules 1, 2 and 6, the names that Lean realizes on demand, and the `ofNat`
+is everything else: rules 1, 2 and 7, the names that Lean realizes on demand, and the `ofNat`
 helpers of `deriving DecidableEq`. When it has a value, the fold looks
 through it and adds the project constants under it.
 

@@ -150,6 +150,15 @@ private def isInductiveCompanionName (s : String) : Bool :=
     rule does not reach it. -/
 private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
 
+/-- Whether `name` is registered as a type class. `Lean.isClass` reads the state of
+    `classExtension`, which is empty without `loadExts`, so this reads the entries of
+    the declaring module (as `isRegisteredInstance` does). A name of the current file
+    (unit tests) is read from the state. -/
+def isRegisteredClass (env : Environment) (name : Name) : Bool :=
+  match env.getModuleIdxFor? name with
+  | some modIdx => (classExtension.getModuleEntries env modIdx).any (·.name == name)
+  | none => Lean.isClass env name
+
 /-- Whether `n` is the `below` inductive or the `brecOn` theorem that Lean makes for
     a recursive inductive predicate (`Lean.Meta.IndPredBelow.mkBelow`): `T.below` of
     kind `inductive` or `T.brecOn` of kind `theorem` under a safe, recursive inductive
@@ -160,15 +169,19 @@ private def enumHelperNames : List String := ["ofNat", "ofNat_ctorIdx"]
     the test needs no range: a repository can give `T.below` a range with
     `add_decl_doc T.below`. It also needs no test that `T` is a predicate, which a type
     alias such as `inductive Q : Pred` would hide. A hand-written `T.below` under a
-    non-recursive type, or a `T.below_99` that Lean did not make, stays. -/
+    non-recursive type, or a `T.below_99` or `T.brecOn_01` that Lean did not make,
+    stays: the index must be written as Lean writes it (`Nat.repr`). Lean skips both
+    for a `class inductive` (`Lean.Elab.MutualInductive`), so the test also stays out
+    of a type that its own module registers as a class (`isRegisteredClass`). -/
 private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   match n with
   | .str p s =>
     match env.find? p with
     | some (.inductInfo v) =>
       let indexOk (pre : String) := (s.dropPrefix? pre).any fun t =>
-        v.all.head? == some p && (t.toString.toNat?).any fun k => 1 ≤ k && k ≤ v.numNested
-      v.isRec && !v.isUnsafe &&
+        v.all.head? == some p && (t.toString.toNat?).any fun k =>
+          1 ≤ k && k ≤ v.numNested && toString k == t.toString
+      v.isRec && !v.isUnsafe && !isRegisteredClass env p &&
       (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _)) ||
        ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _)))
     | _ => false
@@ -189,33 +202,37 @@ Records that only Lean writes decide first:
 4. A recursor (`ConstantInfo.recInfo`).
 5. The `below` inductive or the `brecOn` theorem of a recursive inductive predicate
    (`isIndPredBelow`).
+6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition
+   (`Lean.Meta.declFromEqLikeName`), a `member`.
+7. Any other reserved name (`Lean.isReservedName`): a name that Lean realizes on
+   demand, such as `congr_simp`, `hcongr_N`, `induct` and `fun_cases`. It is
+   `auxiliary`, or the kind that `matcherChildKind` gives a child of a matcher.
 
-Rules 1 to 5 hold whatever the declaration range. A command such as `add_decl_doc`
+Rules 1 to 7 hold whatever the declaration range. A command such as `add_decl_doc`
 gives a generated declaration a range, so a range does not prove that a human wrote
-it.
+it. Lean rejects a declaration with a reserved name ("is a reserved name"), also one
+written before its parent, so a human cannot write a name of rules 6 and 7.
 
-The other rules read a name that Lean reserves or gives its companions. A human can
-write some of these names where Lean made nothing: `Color.red.inj` for a nullary
-constructor, `Token.ctorIdx` for a `Prop`-valued inductive, `foo.match_1.eq_unfold`.
-Lean records a declaration range for every declaration written in source, and none
-for these generated ones. So the name rules apply only to a declaration without a
-range (`declRangeExt`):
-5. A child of a matcher (`matcherChildKind`): `eq_N` is a `member`, any other
-   child is `auxiliary`. Then an equation lemma: `eq_N`, `eq_def` or `eq_unfold` of
-   a safe definition (`Lean.Meta.declFromEqLikeName`), or of a private definition
-   or matcher of another module (`isOtherModulePrivateEqn`).
-6. Any other reserved name (`Lean.isReservedName`): a name that Lean realizes on
-   demand, such as `congr_simp`, `hcongr_N`, `induct` and `fun_cases`.
-7. A constructor lemma under a constructor, a companion under an inductive type
+The other rules read a name that Lean gives its companions. A human can write some
+of these names where Lean made nothing: `Color.red.inj` for a nullary constructor,
+`Token.ctorIdx` for a `Prop`-valued inductive, `foo.match_1.eq_unfold`. Lean records
+a declaration range for every declaration written in source, and none for these
+generated ones. So the name rules apply only to a declaration without a range
+(`declRangeExt`):
+8. A child of a matcher (`matcherChildKind`): `eq_N` is a `member`, any other
+   child is `auxiliary`. Then an equation lemma of a private definition or matcher of
+   another module (`isOtherModulePrivateEqn`).
+9. A constructor lemma under a constructor, a companion under an inductive type
    (`ctorLemmaNames`, `isInductiveCompanionName`), or `casesOn` or `functor_unfold`
    under a coinductive predicate `P`, which has a flat inductive `P._functor`
    (`isCoinductiveCompanionName`).
 
-Rules 5 and 6 run on the name as stored, with `M` as the main module for a private
+Rules 6 and 7 run on the name as stored, with `M` as the main module for a private
 name `_private.M.0.foo` (`envOfPrivate`), and on its user-facing name. A private
 declaration keeps its equation lemmas and reserved names in the private form or the
 public form, depending on whether `M` is a `module` file. -/
-private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKind :=
+private def ownGeneratedKind (env : Environment) (n : Name)
+    (hasRange : Bool := (declRangeExt.find? env n).isSome) : Option GeneratedKind :=
   let u := privateToUserName n
   -- Test the user-facing name too only when it differs. Test the name as stored in
   -- the environment of its declaring module (`envOfPrivate`).
@@ -225,10 +242,10 @@ private def ownGeneratedKind (env : Environment) (n : Name) : Option GeneratedKi
   else if auxRecExt.isTagged env n || isNoConfusion env n then some .member
   else if env.find? n matches some (.recInfo _) then some .member
   else if isIndPredBelow env n then some .member
-  else if (declRangeExt.find? env n).isSome then none
-  else if let some k := matcherChildKind env n then some k
   else if both fun e m => (Meta.declFromEqLikeName e m).isSome then some .member
-  else if both isReservedName then some .auxiliary
+  else if both isReservedName then some ((matcherChildKind env n).getD .auxiliary)
+  else if hasRange then none
+  else if let some k := matcherChildKind env n then some k
   else if isOtherModulePrivateEqn env n then some .member
   else
     match n with
@@ -268,16 +285,22 @@ For a private name `_private.M.0.a.b.c`, the parents are `a.b` and `a`, each in 
 private and its public form. When the private form does not exist, the private form
 of another module counts (`otherModulePrivates`).
 
+`hasRange` says whether the declaration has a range. It defaults to the range that
+the environment holds for `name`. For a name that several project modules declare,
+that is the range in the module the importer kept, which can lack the range that a
+selected module wrote in source. `getProjectDeclsFrom` passes the selected one.
+
 Lean's own test for this is `Lean.isAutoDecl` (4.31 and later; renamed
 `isAutoDeclOrPrivate_Internal` by 4.35). It
 is in `CoreM`, absent from Lean 4.28 to 4.30, and adds tests that do not fit here:
 any `proof_` or `match_` prefix and any `ofNat` under an inductive type (which
 would catch `OfNat.ofNat`). -/
-def generatedKind (env : Environment) (name : Name) : Option GeneratedKind := Id.run do
-  if let some k := ownGeneratedKind env name then return some k
+def generatedKind (env : Environment) (name : Name)
+    (hasRange : Bool := (declRangeExt.find? env name).isSome) : Option GeneratedKind := Id.run do
+  if let some k := ownGeneratedKind env name hasRange then return some k
   if let some (.ctorInfo c) := env.find? name then
     if name matches .str _ "mk" && isStructure env c.induct then return some .member
-  if (declRangeExt.find? env name).isSome then return none
+  if hasRange then return none
   -- `Name.append` rejects two names with macro scopes; such a name is caught above.
   let priv := privatePrefix? name
   -- Only a declaration can be a generated parent. A namespace such as `Foo` in
@@ -371,14 +394,6 @@ def isRegisteredInstance (env : Environment) (name : Name) : Bool :=
       | .global e => e.globalName? == some name
       | .scoped _ e => e.globalName? == some name
   | none => Meta.isInstanceCore env name
-
-/-- Whether `name` is registered as a type class. Same mechanism and same reason as
-    `isRegisteredInstance`: `Lean.isClass` reads `classExtension`'s state, which is
-    empty without `loadExts`, so every class used to fall through to `structure`. -/
-def isRegisteredClass (env : Environment) (name : Name) : Bool :=
-  match env.getModuleIdxFor? name with
-  | some modIdx => (classExtension.getModuleEntries env modIdx).any (·.name == name)
-  | none => Lean.isClass env name
 
 /-- Determine the kind of a declaration -/
 def getDeclKind (env : Environment) (name : Name) (info : ConstantInfo) : DeclKind :=
@@ -922,8 +937,9 @@ def projectConstants (env : Environment) (pf : ProjectFilter) : Array (Name × C
     modules declare, the range is per declaring module (`mergedDeclInfo` looks it up
     where the atom is located). So this is the part that the one constant the
     environment kept can decide. -/
-def isEmittableShape (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
-  !isGeneratedDecl env name &&
+def isEmittableShape (env : Environment) (name : Name) (info : ConstantInfo)
+    (hasRange : Bool := (declRangeExt.find? env name).isSome) : Bool :=
+  (generatedKind env name hasRange).isNone &&
   (match info with | .ctorInfo _ => false | .recInfo _ => false | _ => true)
 
 /-- Whether a project constant is a *source-visible declaration*: it has a
@@ -987,7 +1003,9 @@ def getProjectDeclsFrom (env : Environment) (consts : Array (Name × ConstantInf
   for (name, info) in consts do
     match merged[name]? with
     | some versions =>
-      if !isEmittableShape env name info then continue
+      -- `mergedDeclInfo` emits the name only from a selected module with a range, so
+      -- the generated test may assume one (`generatedKind`, `hasRange`).
+      if !isEmittableShape env name info (hasRange := true) then continue
       if let some d := mergedDeclInfo env modNames selFilter name info versions (tainted := tainted) then
         decls := decls.push d
     | none =>
@@ -1745,12 +1763,14 @@ def declAttributes (env : Environment) (projectPath : System.FilePath) (fileCach
         names := headerNamesDecl header.headCode name isInstance
   return { attributes := attrs.qsort (· < ·), headerShowsTag := shows, headerNamesTag := names }
 
-/-- The generated names (`isGeneratedDecl`) among the dependencies of `decls`.
+/-- The generated names (`isGeneratedDecl`) among the dependencies of `decls`,
+    except the names of `decls` themselves: an emitted atom keeps its edges, also a
+    merged name that the importer kept from a module without a range.
     Each distinct name is tested once. A name occurs in the dependency lists of many
     declarations, and `declInfoToAtom` looks every occurrence up in this set. -/
 def generatedDepNames (env : Environment) (decls : Array DeclInfo) : Std.HashSet Name :=
   Id.run do
-    let mut seen : Std.HashSet Name := {}
+    let mut seen : Std.HashSet Name := decls.foldl (init := {}) fun s d => s.insert d.name
     let mut gen : Std.HashSet Name := {}
     for d in decls do
       for deps in [d.typeDependencies, d.termDependencies] do

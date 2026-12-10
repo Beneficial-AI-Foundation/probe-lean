@@ -313,6 +313,22 @@ inductive Flag : Nat → Prop
 inductive Flag.below : Prop
   | mk
 
+/-- A nested recursive predicate (`numNested = 1`): Lean makes `NP.below_1` and
+    `NP.brecOn_1`. A hand-written `NP.brecOn_01` is not Lean's spelling. -/
+inductive NP : Prop
+  | leaf : NP
+  | node : And NP NP → NP
+theorem NP.brecOn_01 : True := trivial
+
+/-- A recursive `class inductive` predicate: Lean makes no `below` or `brecOn` for a
+    class, so these two are hand-written. -/
+class inductive CP : Nat → Prop
+  | base : CP 0
+  | step (n : Nat) : CP n → CP (n + 1)
+theorem CP.brecOn : True := trivial
+inductive CP.below : Prop
+  | mk
+
 /-- An enumeration type: `deriving DecidableEq` adds `Color3.ofNat` and
     `Color3.ofNat_ctorIdx` without a declaration range. -/
 inductive Color3 where
@@ -428,6 +444,14 @@ run_cmd do
       mem ``GenFixture.Ev2.below),
     ("a hand-written below under a non-recursive predicate is human-written",
       human ``GenFixture.Flag.below),
+    ("the below_1 of a nested predicate is a member", mem `GenFixture.NP.below_1),
+    ("the brecOn_1 of a nested predicate is a member", mem `GenFixture.NP.brecOn_1),
+    ("a hand-written brecOn_01 under a nested predicate is human-written",
+      human ``GenFixture.NP.brecOn_01),
+    ("a hand-written brecOn under a class predicate is human-written",
+      human ``GenFixture.CP.brecOn),
+    ("a hand-written below under a class predicate is human-written",
+      human ``GenFixture.CP.below),
     ("a derived enum ofNat is auxiliary", aux `GenFixture.Color3.ofNat),
     ("a derived enum ofNat_ctorIdx is auxiliary", aux `GenFixture.Color3.ofNat_ctorIdx),
     ("imported: OfNat.ofNat is human-written", human ``OfNat.ofNat),
