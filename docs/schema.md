@@ -265,8 +265,8 @@ own type also mentions, such as an index type, is both a type and a term edge: i
 dependencies of theorems only, so these edges of an inductive type do not change either field.
 
 A function of a recursive block also has a term edge to each function of the block that it
-calls (issue #172). Lean compiles a recursive definition, and a recursive `mutual` block, into
-one hidden function that each function of the block wraps: `f._mutual` for well-founded
+calls (issue #172). Lean compiles a recursive definition, and a recursive `mutual` block, by
+structural, well-founded or `partial_fixpoint` recursion into one hidden function that each function of the block wraps: `f._mutual` for well-founded
 recursion, a `brecOn` term for structural recursion, `f.mutual` for `partial_fixpoint`. A call
 from one function of the block to another is then not in the compiled value, and the fold
 through the hidden function gives each function the callees of the whole block, but not the
@@ -294,8 +294,9 @@ Only these names come from the stored body, and nothing is removed:
 
 So the dependencies of a function in a block still include the callees of the other functions of
 the block. Lean stores no body for a theorem, for a definition whose type is a proposition, or
-for a `partial def`. A `partial def` is an `opaque` constant whose value does not call the real
-implementation, so it lists none of its callees. The fold does not read stored bodies: a
+for a recursive `partial def` or `unsafe def`. The compiled value of a recursive `unsafe def`
+names the functions it calls. A recursive `partial def` is an `opaque` constant whose value
+does not call the real implementation, so it lists none of its callees. The fold does not read stored bodies: a
 recursive block that is not emitted (no declaration range) adds no edge between its functions.
 
 `type-dependencies` is exactly the signature, so `specs` and `primary-spec` derive from it. The

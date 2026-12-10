@@ -214,9 +214,10 @@ probe-lean imports at `OLeanLevel.private`, where the entries also hold the
 definitions that a `module` file does not expose. A constant elaborated in the
 current file (unit tests) is read from the state.
 
-Lean registers an entry for each function of a recursive definition or `mutual`
-block, also for a block of one function, but none for a theorem or a definition of
-a `Prop` (`registerEqnsInfo`). `partial def` has no entry. -/
+Lean registers an entry for each function of a block that it compiles by
+structural, well-founded or `partial_fixpoint` recursion, also for a block of one
+function, but none for a theorem or a definition of a `Prop` (`registerEqnsInfo`).
+A recursive `partial def` or `unsafe def` has no entry. -/
 def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Name) :=
   (Elab.WF.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
   (Elab.Structural.eqnInfoExt.find? env name |>.map fun i => (i.value, i.declNames)) <|>
@@ -226,7 +227,7 @@ def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Na
 source body calls (`storedEqnInfoOf`). Empty for any other constant and for a
 definition without an entry.
 
-Lean compiles a recursive block into one hidden function (`f._mutual`, a `brecOn`
+Lean compiles such a block into one hidden function (`f._mutual`, a `brecOn`
 term, `f.mutual`) that each function of the block wraps, so the compiled value of a
 function names none of the functions of the block that it calls. The stored body
 names them.
