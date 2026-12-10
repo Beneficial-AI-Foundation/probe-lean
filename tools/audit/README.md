@@ -2,7 +2,7 @@
 
 Measurement and gate scripts for probe-lean's output. The Lean scripts were written for [issue #99](https://github.com/Beneficial-AI-Foundation/probe-lean/issues/99) (dependency edges hidden under auxiliary constants). The Python scripts compare and check `extract` artifacts. All of them run on any target project.
 
-They live in lowercase `tools/`, outside probe-lean's build (`Tools/` is a `lean_lib`). They run under the target project's toolchain, because only the Lean version that wrote a project's `.olean` files can read them. The Lean scripts re-implement or copy probe-lean's predicates instead of importing them. They copy the test for generated declarations (`generatedKind` in `ProbeLean/Analysis.lean`), so keep the copies in sync with it.
+They live in lowercase `tools/`, outside probe-lean's build (`Tools/` is a `lean_lib`). They run under the target project's toolchain, because only the Lean version that wrote a project's `.olean` files can read them. The Lean scripts re-implement or copy probe-lean's predicates instead of importing them. `Audit.lean`, `Audit2.lean`, `Audit4.lean`, `Audit5.lean` and `Audit6.lean` copy the test for generated declarations (`generatedKind` in `ProbeLean/Analysis.lean`). After a change to that test, run `python3 tools/audit/sync-generated.py`. CI runs it with `--check` and fails if a copy is stale.
 
 ## Running them
 

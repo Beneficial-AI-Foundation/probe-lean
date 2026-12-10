@@ -32,6 +32,12 @@ def main : IO UInt32 := do
       generatedKind env `Gen.Ev.below == some .member),
     ("the imported hand-written Gen.Flag.below is human-written",
       generatedKind env `Gen.Flag.below == none),
+    ("the imported documented Gen.gsize.eq_1 is a member",
+      generatedKind env `Gen.gsize.eq_1 == some .member),
+    ("the imported hand-written Gen.CP.brecOn is human-written",
+      generatedKind env `Gen.CP.brecOn == none),
+    ("the imported hand-written Gen.NP.brecOn_01 is human-written",
+      generatedKind env `Gen.NP.brecOn_01 == none),
     ("the imported Gen.Point.mk is a member", generatedKind env `Gen.Point.mk == some .member)]
   let mut failed := 0
   for (name, ok) in checks do

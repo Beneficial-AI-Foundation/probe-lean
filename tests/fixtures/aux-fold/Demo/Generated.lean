@@ -72,6 +72,33 @@ inductive Flag.below : Prop
 theorem useBelow (_h : @Ev.below (fun _ _ => True) 0 Ev.zero) (_f : Flag.below) : True :=
   trivial
 
+/-- A recursive definition. `add_decl_doc` realizes `gsize.eq_1` and gives it a range
+    in the `.olean`. It stays a generated equation lemma. -/
+def gsize : List Nat → Nat
+  | [] => 0
+  | _ :: t => gsize t + 1
+
+/-- Documented equation lemma. -/
+add_decl_doc gsize.eq_1
+
+/-- A recursive `class inductive` predicate: Lean makes no `brecOn` for a class, so
+    `CP.brecOn` is hand-written. It stays an atom and an edge. -/
+class inductive CP : Nat → Prop
+  | base : CP 0
+  | step (n : Nat) : CP n → CP (n + 1)
+
+theorem CP.brecOn : True := trivial
+
+/-- A nested recursive predicate: Lean makes `NP.brecOn_1`, not `NP.brecOn_01`. -/
+inductive NP : Prop
+  | leaf : NP
+  | node : And NP NP → NP
+
+theorem NP.brecOn_01 : True := trivial
+
+theorem useReserved : gsize [] = 0 ∧ True ∧ True :=
+  ⟨gsize.eq_1, CP.brecOn, NP.brecOn_01⟩
+
 /-- The dependency under the range-less `Box.rec.machine`. -/
 theorem machineTarget : True := trivial
 

@@ -13,3 +13,11 @@ open Lean Elab Command in
 run_cmd liftCoreM <| addDecl (.thmDecl
   { name := `Merge.Fix.mutual, levelParams := [], type := mkConst ``True,
     value := mkConst ``True.intro })
+
+-- The same shape under a generated parent (the recursor `Nat.rec`). The name rules of
+-- `generatedKind` apply only without a range, so `extract` must decide with the range
+-- of the selected `Merge.FixRestate` (issue #170).
+open Lean Elab Command in
+run_cmd liftCoreM <| addDecl (.thmDecl
+  { name := `Nat.rec.user, levelParams := [], type := mkConst ``True,
+    value := mkConst ``True.intro })

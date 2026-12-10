@@ -153,6 +153,11 @@ def checkGeneratedPrecondition (fs : Failures) (env : Environment) : IO Unit := 
     ((declRangeExt.find? env `Gen.Ev.below).isSome && (declRangeExt.find? env `Gen.Flag.below).isSome)
   check fs "Gen.useBelow references Gen.Ev.below and Gen.Flag.below"
     (uses `Gen.useBelow `Gen.Ev.below && uses `Gen.useBelow `Gen.Flag.below)
+  check fs "the documented Gen.gsize.eq_1 has a declaration range"
+    (declRangeExt.find? env `Gen.gsize.eq_1).isSome
+  check fs "Gen.useReserved references gsize.eq_1, CP.brecOn and NP.brecOn_01"
+    (uses `Gen.useReserved `Gen.gsize.eq_1 && uses `Gen.useReserved `Gen.CP.brecOn &&
+      uses `Gen.useReserved `Gen.NP.brecOn_01)
   check fs "Gen.Box.rec.machine has no declaration range and refers to Gen.machineTarget"
     ((declRangeExt.find? env `Gen.Box.rec.machine).isNone &&
      uses `Gen.Box.rec.machine `Gen.machineTarget && uses `Gen.useMachine `Gen.Box.rec.machine)
@@ -371,6 +376,15 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
   check fs "Gen.useBelow lists Gen.Flag.below and not Gen.Ev.below"
     (let deps := depsOf data "probe:Gen.useBelow" "dependencies"
      deps.contains "probe:Gen.Flag.below" && !deps.contains "probe:Gen.Ev.below")
+  check fs "the documented Gen.gsize.eq_1 is not an atom"
+    (data.getObjVal? "probe:Gen.gsize.eq_1").toOption.isNone
+  for atom in ["probe:Gen.CP.brecOn", "probe:Gen.NP.brecOn_01"] do
+    check fs s!"the hand-written {atom} is an atom of kind theorem"
+      (kindOf data atom == some "theorem")
+  check fs "Gen.useReserved lists CP.brecOn and NP.brecOn_01 and not gsize.eq_1"
+    (let deps := depsOf data "probe:Gen.useReserved" "dependencies"
+     deps.contains "probe:Gen.CP.brecOn" && deps.contains "probe:Gen.NP.brecOn_01" &&
+       !deps.contains "probe:Gen.gsize.eq_1")
   check fs "Gen.Box.rec.machine is not an atom"
     (data.getObjVal? "probe:Gen.Box.rec.machine").toOption.isNone
   check fs "Gen.useCongr reaches Gen.Point through the folded congr_simp"

@@ -39,6 +39,9 @@ jobs:
       - name: Graph check script tests
         run: python3 tools/audit/test_check_graph.py
 
+      - name: Audit copies of the generated-declaration test
+        run: python3 tools/audit/sync-generated.py --check
+
   test:
     name: Test
     runs-on: ubuntu-latest
