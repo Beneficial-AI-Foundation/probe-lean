@@ -90,9 +90,11 @@ def checkMutualPrecondition (fs : Failures) (env : Environment) : IO Unit := do
       (`ppEven, `ppOdd), (`modEven, `modOdd)] do
     check fs s!"compiled {host} does not name {sibling}"
       (!((env.find? host).elim #[] usedConsts).contains sibling)
-  check fs "compiled wfHalf names its termination proof, not mutHalf_lt"
-    (let c := (env.find? `wfHalf).elim #[] usedConsts
-     !c.contains `mutHalf_lt && c.any looksAuxiliary)
+  -- Lean 4.28 to 4.36 abstract the termination proof into `wfHalf._proof_1`,
+  -- 4.37 keeps it inline. Either way only the compiled code reaches `mutHalf_lt`.
+  check fs "the stored body of wfHalf does not name mutHalf_lt"
+    ((Elab.WF.eqnInfoExt.find? env `wfHalf).any fun i =>
+      !i.value.getUsedConstants.contains `mutHalf_lt)
   -- `@[wf_preprocess] mutIgnore_bad` removes `mutBad` from the compiled code only.
   check fs "the compiled ppEven block does not reach mutBad"
     (!((env.find? `ppEven._mutual).elim #[] usedConsts).contains `mutBad)

@@ -37,7 +37,8 @@ end
 theorem mutHalf_lt (n : Nat) (h : ¬n = 0) : n / 2 < n := by omega
 
 /-- Well-founded recursion with a `decreasing_by` proof that uses a lemma. The compiled
-code names `mutHalf_lt`. The stored source body does not, and `extract` keeps the edge. -/
+code reaches `mutHalf_lt`. The stored source body does not name it, and `extract` keeps
+the edge. -/
 def wfHalf (n : Nat) : Nat :=
   if n = 0 then mutLeafA 0 else wfHalf (n / 2) + 1
 termination_by n
