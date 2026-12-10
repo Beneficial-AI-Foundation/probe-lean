@@ -622,8 +622,11 @@ is generated declarations of kind `auxiliary` (see [Generated declarations](#gen
 The second is project constants with no declaration range. It does not traverse generated
 declarations of kind `member`, axioms, inductives, constructors, recursors, `Quot`, or emitted
 atoms. Every equation lemma `f.eq_N` is a `member`, whatever `N` is, unless rule 1 makes it an
-`auxiliary` (`_f.eq_1` of a definition `_f`). A direct reference keeps its
-usual place: the test for generated declarations, not the fold, decides whether it is listed.
+`auxiliary` (`_f.eq_1` of a definition `_f`). The fold does not look through an equation lemma,
+but it adds an edge to its definition `f` when `f` is an atom: the proof of `f.eq_5` unfolds `f`,
+so the kernel walk reaches every `sorry` under `f` from a theorem that names only `f.eq_5`. A
+direct reference keeps its usual place: the test for generated declarations, not the fold,
+decides whether it is listed.
 
 One more rule runs before the fold and drops a direct reference: the generated body of a
 `partial_fixpoint` block (issue #135). Lean makes this body for a mutual pair. It also makes it for

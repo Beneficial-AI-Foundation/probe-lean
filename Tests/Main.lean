@@ -320,6 +320,16 @@ inductive NP : Prop
   | node : And NP NP → NP
 theorem NP.brecOn_01 : True := trivial
 
+/-- A nested predicate whose nested type (`And`, no index) has another index count
+    than the predicate (one index). Documented `below_1` and `brecOn_1`. -/
+inductive NQ : Nat → Prop
+  | leaf : NQ 0
+  | node : And (NQ 1) (NQ 2) → NQ 3
+/-- Documented nested `below_1`. -/
+add_decl_doc NQ.below_1
+/-- Documented nested `brecOn_1`. -/
+add_decl_doc NQ.brecOn_1
+
 /-- A recursive `class inductive` predicate: Lean makes no `below` or `brecOn` for a
     class, so these two are hand-written. -/
 class inductive CP : Nat → Prop
@@ -544,6 +554,20 @@ run_cmd do
     ("imported: False.elim is human-written", human ``False.elim),
     ("imported: Option.elim is human-written", human ``Option.elim),
     ("an unknown name has no kind", kind `GenFixture.nope == none),
+    ("a documented below_1 of a nested type with its own index count has a range",
+      (declRangeExt.find? env `GenFixture.NQ.below_1).isSome),
+    ("a documented below_1 of a nested type with its own index count is a member",
+      mem `GenFixture.NQ.below_1),
+    ("a documented brecOn_1 of a nested type with its own index count is a member",
+      mem `GenFixture.NQ.brecOn_1),
+    ("equationParent of five.eq_5 is five",
+      equationParent env ``GenFixture.five.eq_5 == some ``GenFixture.five),
+    ("equationParent of five is none", equationParent env ``GenFixture.five == none),
+    ("the fold adds an edge to five for an occurrence of five.eq_5",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.five then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      Id.run ((foldOccurrences w #[``GenFixture.five.eq_5]).run' {}) == #[``GenFixture.five]),
     ("isGeneratedDecl agrees", isGeneratedDecl env ``GenFixture.foo.match_1 &&
       !isGeneratedDecl env ``GenFixture.five),
     ("isStructuralMember is the member kind", isStructuralMember env ``GenFixture.Point.mk &&

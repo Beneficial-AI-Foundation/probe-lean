@@ -187,18 +187,20 @@ private def forallBinderNames : Expr → Array Name
     `brecOn` of a predicate `v` whose block has `k` motives (its types and nested
     types): the parameters of `v`, the motives (`motive`, or `motive_1` to
     `motive_k`), the indices and the major premise, and for `brecOn` then `F_1` to
-    `F_k`. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain, parametric, mutual and
-    nested predicates. A hand-written lookalike such as `C.brecOn (h : C 0) : C 0`
+    `F_k`. `numIndices` is the index count of the type that `n` recurses on: that of
+    `v`, or for `below_N` and `brecOn_N` that of the recursor `rec_N` of the nested
+    type, which can differ. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain,
+    parametric, mutual and nested predicates. A hand-written lookalike such as `C.brecOn (h : C 0) : C 0`
     does not have it. -/
 private def hasIndPredBelowShape (env : Environment) (n : Name) (v : InductiveVal)
-    (isBRecOn : Bool) : Bool :=
+    (isBRecOn : Bool) (numIndices : Nat) : Bool :=
   let k := v.all.length + v.numNested
   let pre := v.numParams
   let motive (i : Nat) : Name := if k == 1 then `motive else .mkSimple s!"motive_{i + 1}"
   match env.find? n with
   | some ci =>
     let bs := forallBinderNames ci.type
-    let major := pre + k + v.numIndices
+    let major := pre + k + numIndices
     bs.size == major + 1 + (if isBRecOn then k else 0) &&
     (List.range k).all (fun i => bs[pre + i]? == some (motive i)) &&
     (!isBRecOn || (List.range k).all fun i => bs[major + 1 + i]? == some (.mkSimple s!"F_{i + 1}"))
@@ -226,14 +228,25 @@ private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   | .str p s =>
     match env.find? p with
     | some (.inductInfo v) =>
-      let indexOk (pre : String) := (s.dropPrefix? pre).any fun t =>
-        v.all.head? == some p && (t.toString.toNat?).any fun k =>
-          1 ≤ k && k ≤ v.numNested && toString k == t.toString
+      -- The index `k` of `below_k` or `brecOn_k`, if valid: written as Lean writes it,
+      -- `1 ≤ k ≤ numNested`, under the first type of the block.
+      let index (pre : String) : Option Nat := (s.dropPrefix? pre).bind fun t =>
+        (t.toString.toNat?).filter fun k =>
+          v.all.head? == some p && 1 ≤ k && k ≤ v.numNested && toString k == t.toString
+      -- The index count of the type that `n` recurses on (`hasIndPredBelowShape`).
+      let indices (k : Option Nat) : Option Nat := match k with
+        | none => some v.numIndices
+        | some k => match env.find? (p.str s!"rec_{k}") with
+          | some (.recInfo r) => some r.numIndices
+          | _ => none
+      let shape (isBRecOn : Bool) (k : Option Nat) :=
+        (indices k).any (hasIndPredBelowShape env n v isBRecOn)
+      let belowK := if s == "below" then some none else (index "below_").map some
+      let brecK := if s == "brecOn" then some none else (index "brecOn_").map some
       v.isRec && !v.isUnsafe && typeMentions env n p &&
-      (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _) &&
-         hasIndPredBelowShape env n v false) ||
-       ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _) &&
-         typeMentions env n (p ++ `below) && hasIndPredBelowShape env n v true))
+      ((belowK.any fun k => env.find? n matches some (.inductInfo _) && shape false k) ||
+       (brecK.any fun k => env.find? n matches some (.thmInfo _) &&
+         typeMentions env n (p ++ `below) && shape true k))
     | _ => false
   | _ => false
 
@@ -434,6 +447,25 @@ def Ctx.classify (c : Ctx) (n : Name) : Cls :=
     else if isProj then .emitted
     else .ignored
 
+/-- The definition `f` of a generated equation lemma `f.eq_N`, `f.eq_def` or
+`f.eq_unfold`, as `equationParent` in `ProbeLean/Analysis.lean`. The fold does not
+enter the lemma, but it adds an edge to `f` when `f` is emitted. -/
+def eqParent (env : Environment) (n : Name) : Option Name :=
+  match n with
+  | .str p s =>
+    if !(Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") then none
+    else if generatedKind env n != some .member then none
+    else
+      let isDef (q : Name) := env.find? q matches some (.defnInfo _)
+      if isDef p then some p
+      else if isDef (privateToUserName p) then some (privateToUserName p)
+      else (otherModulePrivates env p).find? isDef
+  | _ => none
+
+/-- The emitted parent that an ignored occurrence `d` adds (`eqParent`), if any. -/
+def Ctx.parentTarget (c : Ctx) (d : Name) : Option Name :=
+  (eqParent c.env d).filter fun f => c.classify f == .emitted
+
 /-- Naive closure: fresh visited set per query, no cross-root memo. -/
 partial def closure (c : Ctx) (n : Name) (acc : Std.HashSet Name)
     (seen : Std.HashSet Name) : Std.HashSet Name × Std.HashSet Name :=
@@ -443,6 +475,7 @@ partial def closure (c : Ctx) (n : Name) (acc : Std.HashSet Name)
     match c.classify d with
     | .emitted  => (acc.insert d, seen)
     | .foldable => closure c d acc seen
+    | .ignored  => ((c.parentTarget d).elim acc acc.insert, seen)
     | _         => (acc, seen)
 
 /-- Everything reachable through `raw`'s foldable occurrences. Unfiltered: the
@@ -450,10 +483,13 @@ per-bucket subtraction happens at the routing step, as `mergeFolded` does it. -/
 def reachFor (c : Ctx) (raw : Array Name) : Std.HashSet Name := Id.run do
   let mut acc : Std.HashSet Name := {}
   for d in raw do
-    if c.classify d == .foldable then
+    match c.classify d with
+    | .foldable =>
       -- One fresh visited set per occurrence, mirroring `foldedDepsFrom`.
       let (acc', _) := closure c d acc {}
       acc := acc'
+    | .ignored => if let some f := c.parentTarget d then acc := acc.insert f
+    | _ => pure ()
   return acc
 
 def sorted (s : Std.HashSet Name) : Array Name :=
