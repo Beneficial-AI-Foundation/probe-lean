@@ -227,9 +227,10 @@ def storedEqnInfoOf (env : Environment) (name : Name) : Option (Expr × Array Na
 source body calls (`storedEqnInfoOf`). Empty for any other constant and for a
 definition without an entry.
 
-Lean compiles such a block into one hidden function (`f._mutual`, a `brecOn`
-term, `f.mutual`) that each function of the block wraps, so the compiled value of a
-function names none of the functions of the block that it calls. The stored body
+Lean compiles a block of several functions so that the compiled value of a function
+names none of the functions of the block that it calls: a hidden function
+`f._mutual` or `f.mutual` that each function wraps, or a `brecOn` term that holds
+the bodies of the whole block. The stored body
 names them.
 
 Only names of the block are taken from the stored body. The rest of the body is

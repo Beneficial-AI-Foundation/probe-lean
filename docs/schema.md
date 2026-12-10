@@ -265,12 +265,12 @@ own type also mentions, such as an index type, is both a type and a term edge: i
 dependencies of theorems only, so these edges of an inductive type do not change either field.
 
 A function of a recursive block also has a term edge to each function of the block that it
-calls (issue #172). Lean compiles a recursive definition, and a recursive `mutual` block, by
-structural, well-founded or `partial_fixpoint` recursion into one hidden function that each function of the block wraps: `f._mutual` for well-founded
-recursion, a `brecOn` term for structural recursion, `f.mutual` for `partial_fixpoint`. A call
-from one function of the block to another is then not in the compiled value, and the fold
-through the hidden function gives each function the callees of the whole block, but not the
-functions of the block. Lean stores the source body of each function for its equation lemmas,
+calls (issue #172). Lean compiles a recursive `mutual` block so that the compiled value of a
+function does not name the other functions of the block. Well-founded recursion packs the block
+into a hidden function `f._mutual` that each function wraps. Structural recursion compiles each
+function to a `brecOn` term that holds the bodies of the whole block. `partial_fixpoint` packs
+the block into `f.mutual`. The fold through these terms gives each function the callees of the
+whole block, but not the functions of the block. Lean stores the source body of each function for its equation lemmas,
 with the list of the functions of the block (`EqnInfo.value` and `EqnInfo.declNames` in
 `Lean.Elab.WF.eqnInfoExt`, `Lean.Elab.Structural.eqnInfoExt` and
 `Lean.Elab.PartialFixpoint.eqnInfoExt`). `extract` adds the functions of the block that the
