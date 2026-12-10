@@ -87,7 +87,7 @@ class inductive CP : Nat → Prop
   | base : CP 0
   | step (n : Nat) : CP n → CP (n + 1)
 
-theorem CP.brecOn : True := trivial
+theorem CP.brecOn (h : CP 0) : CP 0 := h
 
 /-- A nested recursive predicate: Lean makes `NP.brecOn_1`, not `NP.brecOn_01`. -/
 inductive NP : Prop
@@ -111,10 +111,11 @@ def pickH (n : Nat) : Nat :=
   | 0 => 1
   | _ => 2
 
-theorem pickH.match_1.eq_unfold : True := trivial
+theorem pickH.match_1.eq_unfold : @pickH.match_1.{1} = @pickH.match_1.{1} := rfl
 
-theorem useReserved : gsize [] = 0 ∧ True ∧ True ∧ True ∧ True :=
-  ⟨gsize.eq_1, CP.brecOn, NP.brecOn_01, early.eq_9, pickH.match_1.eq_unfold⟩
+theorem useReserved (h : CP 0) :
+    gsize [] = 0 ∧ CP 0 ∧ True ∧ True ∧ @pickH.match_1.{1} = @pickH.match_1.{1} :=
+  ⟨gsize.eq_1, CP.brecOn h, NP.brecOn_01, early.eq_9, pickH.match_1.eq_unfold⟩
 
 /-- The dependency under the range-less `Box.rec.machine`. -/
 theorem machineTarget : True := trivial

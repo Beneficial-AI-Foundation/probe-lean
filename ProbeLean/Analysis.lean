@@ -180,7 +180,8 @@ def isRegisteredClass (env : Environment) (name : Name) : Bool :=
     stays: the index must be written as Lean writes it (`Nat.repr`). Lean makes
     neither for a `class inductive` (`Lean.Elab.MutualInductive`), where a human can
     write `C.brecOn : True`. So the test also requires the type of `n` to name `T`
-    (`typeMentions`), as the type of every generated `below` and `brecOn` does. -/
+    (`typeMentions`), as the type of every generated `below` and `brecOn` does, and
+    the type of a `brecOn` to name `T.below`. -/
 private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
   match n with
   | .str p s =>
@@ -191,7 +192,8 @@ private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
           1 ≤ k && k ≤ v.numNested && toString k == t.toString
       v.isRec && !v.isUnsafe && typeMentions env n p &&
       (((s == "below" || indexOk "below_") && env.find? n matches some (.inductInfo _)) ||
-       ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _)))
+       ((s == "brecOn" || indexOk "brecOn_") && env.find? n matches some (.thmInfo _) &&
+         typeMentions env n (p ++ `below)))
     | _ => false
   | _ => false
 
@@ -212,8 +214,10 @@ Records that only Lean writes decide first:
    (`isIndPredBelow`).
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
    (`Lean.Meta.declFromEqLikeName`), a `member`. With a range, its type must name
-   `f` (`typeMentions`). Lean rejects a hand-written `f.eq_1` ("is a reserved
-   name"), but a `f.eq_99 : True` written before `f` passes, and it cannot name `f`.
+   `f` (`typeMentions`), and `f` must not be a matcher. Lean rejects a hand-written
+   `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
+   and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
+   human can write `m.match_1.eq_unfold`, and its type can name the matcher.
 
 Rules 1 to 6 hold with a range too. A command such as `add_decl_doc` gives a
 generated declaration a range (`add_decl_doc T.below`, `add_decl_doc f.eq_1`), so a
@@ -252,7 +256,7 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if isIndPredBelow env n then some .member
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
   else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, _) =>
-      !hasRange || typeMentions env n f then some .member
+      !hasRange || (typeMentions env n f && !isRegisteredMatcher env f) then some .member
   else if hasRange then none
   else if both isReservedName then some .auxiliary
   else if isOtherModulePrivateEqn env n then some .member
