@@ -232,13 +232,14 @@ for a definition without an entry.
 
 Lean compiles a block of several functions so that the compiled value of a function
 names none of the functions of the block that it calls: a hidden function
-`f._mutual` or `f.mutual` that each function wraps, or a `brecOn` term that holds
-the bodies of the whole block. The stored body names them.
+`f._mutual` or `f.mutual` that each function wraps, or a `brecOn` term that reaches
+the bodies of the whole block. The stored body names them, except a call inside a
+proof that Lean abstracts into `f._proof_N`.
 
 Only names of the block are taken from the stored body. The rest of the body is
 not used, because the compiled value can lack a constant that the source body names:
-a `@[wf_preprocess]` lemma can rewrite it away. An edge to such a constant would
-make the graph disagree with the kernel walk.
+a `@[wf_preprocess]` lemma can rewrite it away. If such a constant is tainted, an
+edge to it makes the graph disagree with the kernel walk.
 
 `tainted` is the kernel walk's verdict (`TaintResult.tainted`). An edge to a
 tainted function of the block is kept only if `info` is tainted too. The functions of

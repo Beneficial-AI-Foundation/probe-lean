@@ -81,11 +81,11 @@ body of one function keeps taints every function of the block that is not truste
 `@[wf_preprocess]` lemma can remove a `sorry` of the source from the compiled code. Which constant carries the `sorry` depends on the kind of
 recursion and on the elaborator, checked on Lean 4.28.0-rc1:
 
-- Structural recursion with a `sorry` that stays inline: the `brecOn` term of each function holds
-  it, so every function of the block is a direct carrier and reads `"unverified"`.
+- Structural recursion with a `sorry` that stays inline in the `brecOn` term of each function:
+  every function of the block is a direct carrier and reads `"unverified"`.
 - A `sorry` in a constant that is never an atom: the hidden function `f._mutual` of well-founded
-  recursion, the body `f.mutual` of `partial_fixpoint`, or an abstracted proof `f._proof_N` (also
-  under structural recursion). Every function of the block reads `"verified"` with
+  recursion, the body `f.mutual` of `partial_fixpoint`, an abstracted proof `f._proof_N`, or a
+  range-less helper `f._f` of structural recursion (on some Lean versions). Every function of the block reads `"verified"` with
   `"status-origin": "kernel-taint"`, and `tools/audit/check-graph.py` prints a `Divergence(graph)`
   line for each of them that no other path explains, as for `f._proof_1` above.
 

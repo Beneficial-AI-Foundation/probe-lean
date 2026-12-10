@@ -295,14 +295,16 @@ the other functions of the block:
 
 - Well-founded recursion packs the block into a hidden function `f._mutual`. Each function is a
   wrapper that calls it with a `PSum` value that selects the function to run.
-- Structural recursion compiles each function to a `brecOn` term that holds the bodies of the
-  whole block.
+- Structural recursion compiles each function to a `brecOn` term that reaches the bodies of the
+  whole block, on some Lean versions through range-less helpers `f._f`.
 - `partial_fixpoint` (and `inductive_fixpoint`, `coinductive_fixpoint`) packs the block into
   `f.mutual`.
 
 The fold through these terms gives each function the callees of the whole block, but not the
 functions of the block. Lean also stores the source body of each function for its equation
-lemmas. In that body the calls of the other functions of the block keep their names. `extract`
+lemmas. In that body the calls of the other functions of the block keep their names, except a call
+inside a proof that Lean abstracts into an auxiliary `f._proof_N`. `extract` adds no edge for
+such a call. `extract`
 reads `EqnInfo.value` (the stored body) and `EqnInfo.declNames` (the functions of the block, the
 function itself among them) from the extensions `Lean.Elab.WF.eqnInfoExt`,
 `Lean.Elab.Structural.eqnInfoExt` and `Lean.Elab.PartialFixpoint.eqnInfoExt`, with
@@ -334,8 +336,8 @@ end
 | `wfOdd` | `mutLeafA`, `mutLeafB` | `mutLeafA`, `mutLeafB`, `wfEven` |
 
 Both functions keep `mutLeafA` and `mutLeafB`: this is the over-approximation. Each function of a
-block lists the callees of the bodies of all functions of the block, because the fold follows the
-compiled code, which holds all of them. The stored body is added and does not replace the
+block lists the callees of the bodies of all functions of the block that the fold reaches, because
+the fold follows the compiled code, which holds all of them. The stored body is added and does not replace the
 compiled code:
 
 - The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
@@ -347,8 +349,8 @@ compiled code:
 Three filters keep the added edges in line with the kernel walk:
 
 - Only functions of the block are added. A `@[wf_preprocess]` lemma can remove a constant from
-  the compiled code only. An edge to it would make the graph reach a `sorry` that the walk does
-  not reach.
+  the compiled code only. If that constant is tainted, an edge to it makes the graph reach a
+  `sorry` that the walk does not reach.
 - An edge to a function that the walk taints is added only if the calling function is tainted
   too. The walk can find a `sorry` through the signature of one function of the block only.
 - A function of the block with an internal name (`isInternalName`) or without a declaration
