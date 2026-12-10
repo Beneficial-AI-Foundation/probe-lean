@@ -38,6 +38,10 @@ def main : IO UInt32 := do
       generatedKind env `Gen.CP.brecOn == none),
     ("the imported hand-written Gen.NP.brecOn_01 is human-written",
       generatedKind env `Gen.NP.brecOn_01 == none),
+    ("the imported hand-written Gen.early.eq_9 is human-written",
+      generatedKind env `Gen.early.eq_9 == none),
+    ("the imported hand-written Gen.pickH.match_1.eq_unfold is human-written",
+      generatedKind env `Gen.pickH.match_1.eq_unfold == none),
     ("the imported Gen.Point.mk is a member", generatedKind env `Gen.Point.mk == some .member)]
   let mut failed := 0
   for (name, ok) in checks do

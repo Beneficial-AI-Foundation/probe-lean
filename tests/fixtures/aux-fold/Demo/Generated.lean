@@ -96,8 +96,25 @@ inductive NP : Prop
 
 theorem NP.brecOn_01 : True := trivial
 
-theorem useReserved : gsize [] = 0 ∧ True ∧ True :=
-  ⟨gsize.eq_1, CP.brecOn, NP.brecOn_01⟩
+/-- A hand-written `early.eq_9` written before `early`. Lean checks only `eq_1`,
+    `eq_def` and `eq_unfold` when it declares `early`, so this name is free. -/
+theorem early.eq_9 : True := trivial
+
+def early : Nat → Nat
+  | 0 => 0
+  | n + 1 => n
+
+/-- A definition with a matcher, and a hand-written lookalike of a matcher
+    equation. Lean does not reserve it, so it stays an atom. -/
+def pickH (n : Nat) : Nat :=
+  match n with
+  | 0 => 1
+  | _ => 2
+
+theorem pickH.match_1.eq_unfold : True := trivial
+
+theorem useReserved : gsize [] = 0 ∧ True ∧ True ∧ True ∧ True :=
+  ⟨gsize.eq_1, CP.brecOn, NP.brecOn_01, early.eq_9, pickH.match_1.eq_unfold⟩
 
 /-- The dependency under the range-less `Box.rec.machine`. -/
 theorem machineTarget : True := trivial
