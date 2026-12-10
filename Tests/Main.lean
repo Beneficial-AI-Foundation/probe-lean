@@ -5186,6 +5186,18 @@ def ppOdd : Nat → Nat
 termination_by n => n
 end
 
+-- A function of the block with an internal name: never an atom, so not added.
+mutual
+def hidF : Nat → Nat
+  | 0 => 0
+  | n + 1 => _hidG n
+termination_by n => n
+def _hidG : Nat → Nat
+  | 0 => 1
+  | n + 1 => hidF n
+termination_by n => n
+end
+
 end RecBodyEnv
 
 open Lean Elab Command in
@@ -5224,6 +5236,10 @@ run_cmd do
       (blockCalleesOf env (info half)).isEmpty),
     ("blockCalleesOf takes only names of the block: wfEven gets [wfOdd]",
       blockCalleesOf env (info `RecBodyEnv.wfEven) == #[wfOdd]),
+    ("an internal function of the block is not added",
+      (blockCalleesOf env (info `RecBodyEnv.hidF)).isEmpty),
+    ("an internal function of the block lists the named one",
+      blockCalleesOf env (info `RecBodyEnv._hidG) == #[`RecBodyEnv.hidF]),
     ("taint: a clean function gets no edge to a tainted one",
       (blockCalleesOf env (info `RecBodyEnv.wfEven) (· == wfOdd)).isEmpty),
     ("taint: a tainted function keeps its edge to a tainted one",
@@ -5264,7 +5280,7 @@ def testRecursiveBodyDeps (result : TestResult) : IO TestResult := do
     ((deps.termDeps.filter (· == `Test.hidden)).size == 1) result
   -- Guard against the environment-backed block silently vanishing.
   result ← test "stored-body environment checks were generated"
-    (recBodyEnvChecks.size == 24) result
+    (recBodyEnvChecks.size == 26) result
   for (name, ok) in recBodyEnvChecks do
     result ← test name ok result
   return result

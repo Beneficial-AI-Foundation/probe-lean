@@ -173,11 +173,14 @@ def main (args : List String) : IO Unit := do
       | .defnInfo v =>
         -- A function of a recursive block adds the other functions of the block that
         -- its stored source body names, as `blockCalleesOf` does (issue #172).
-        -- `extract` also drops an edge from a clean function to a tainted one. This
-        -- script has no taint verdict, but a function of the block is never reached
-        -- through the fold, so the extra direct names change no row.
+        -- Like `extract`, it adds no function with an internal name or without a
+        -- range, so the fold never follows an added name. `extract` also drops an
+        -- edge from a clean function to a tainted one. This script has no taint
+        -- verdict, but the added names are atoms the fold does not enter, so the
+        -- extra direct names change no row.
         v.value.getUsedConstants ++ (storedBlock env name).elim #[] fun (b, block) =>
-          b.getUsedConstants.filter fun d => d != name && block.contains d
+          b.getUsedConstants.filter fun d => d != name && block.contains d &&
+            !isInternalName d && (declRangeExt.find? env d).isSome
       | _ => (valueOf ci).elim #[] Expr.getUsedConstants
     -- Every recovered edge is a term edge: `type-dependencies` is left exactly
     -- as `partitionDeps` produced it, so the fold cannot perturb `specs`.

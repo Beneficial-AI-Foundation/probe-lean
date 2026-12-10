@@ -286,6 +286,9 @@ Only these names come from the stored body, and nothing is removed:
   kernel walk can find a `sorry` through the signature of one function only. So an edge to a
   function that the walk taints is added only if the function that calls it is tainted too.
   Otherwise the graph would reach a `sorry` that the walk does not reach from the caller.
+- A function of the block with an internal name or without a declaration range is never an
+  atom, so the fold would follow an edge to it, and the fold reads values that the walk does
+  not. `extract` does not add it.
 - The stored body lacks the termination proof. The lemmas that `decreasing_by` uses are
   dependencies that the kernel checks, and they stay.
 
