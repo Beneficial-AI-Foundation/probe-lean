@@ -424,6 +424,8 @@ def Holder.mk : Nat := 1
 def Holder.elim : Nat := 2
 theorem Holder.bar.inj : True := trivial
 theorem Holder.eq_def : True := trivial
+/-- A hand-written theorem named like an equation whose statement names `five`. -/
+theorem Holder.eq_1 : five 0 = five 0 := rfl
 
 /-- Human-written names where Lean made nothing, under generated or companion
     parents. Each has a declaration range, so the name rules do not apply. -/
@@ -641,6 +643,11 @@ run_cmd do
         classify := fun n => if n == ``GenFixture.five then .emitted
           else classifyFoldCandidate env (fun _ => false) n }
       Id.run ((foldOccurrences w #[``GenFixture.five.eq_5]).run' {}) == #[``GenFixture.five]),
+    ("the fold adds no edge for a hand-written Holder.eq_1 outside the project filter",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.five then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      (Id.run ((foldOccurrences w #[``GenFixture.Holder.eq_1]).run' {})).isEmpty),
     ("isGeneratedDecl agrees", isGeneratedDecl env ``GenFixture.foo.match_1 &&
       !isGeneratedDecl env ``GenFixture.five),
     ("isStructuralMember is the member kind", isStructuralMember env ``GenFixture.Point.mk &&
