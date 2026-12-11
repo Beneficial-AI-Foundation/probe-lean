@@ -444,13 +444,14 @@ every project module of the import closure (the set P, see
 
 - the project boundary. Lean and every dependency package in `lake-manifest.json` are trusted
   wholesale.
-- the proof of each member of the trusted base T inside the project, defined by the three rules
-  below. The walk still follows the statement of a member of T.
+- the proof of each member of the trusted base T inside the project that rule 1 or 2 trusts.
+  T is defined by the three rules below. The walk still follows the statement of such a
+  member, and it follows the type and the value of a rule-3 model.
 
 | Status | Meaning |
 |--------|---------|
-| `"trusted"` | In T, and its statement does not rest on a project `sorry`. `trusted-reason` says why. |
-| `"unverified"` | The declaration's own type or value names `sorryAx` (a direct carrier). For a member of T, only its type counts. |
+| `"trusted"` | In T, and its statement (for rule 3, its type and value) does not rest on a project `sorry`. `trusted-reason` says why. |
+| `"unverified"` | The declaration's own type or value names `sorryAx` (a direct carrier). For a member of T by rule 1 or 2, only its type counts. |
 | `"verified"` | Locally sorry-free, but an unexcused project `sorry` is reachable from it. |
 | `"transitively-verified"` | No project `sorry` is reachable except through the proof of a trusted declaration ("clean modulo T"). |
 | `"failed"` | Currently never produced. |
@@ -508,7 +509,8 @@ than probe-lean 0.16.0 have no marker and must be re-extracted, not re-enriched.
 
 `assumptions` is the assumption set of the atom: every axiom and trusted constant that it rests
 on, other than the standard axioms `propext`, `Classical.choice` and `Quot.sound`. If the proof of
-a trusted constant uses `sorry`, the set lists that constant instead of `sorryAx`. The rules are
+a constant trusted by rule 1 or 2 uses `sorry`, the set lists that constant instead of `sorryAx`.
+A rule-3 model is treated like an untrusted constant, so its name never enters a set. The rules are
 in [verification-status.md](verification-status.md#assumption-sets).
 
 ```json
