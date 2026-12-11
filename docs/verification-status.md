@@ -266,9 +266,28 @@ contain it, `extract` prints `Divergence(tag): …`. In the opposite case it pri
 
 ### Rule 3: `"external"`
 
+Rule 3 applies to a project module whose last name component is exactly `FunsExternal` or
+`TypesExternal`, for example `Curve25519Dalek.FunsExternal`. These are the two files that
+Aeneas asks the user to write by hand. Any other module name does not count, also a name that
+ends with `External`, such as `Toy.NotExternal` or `Toy.External`. The author of the target
+picks module names, so a free suffix let a rename trust every `sorry` model in a module. Before
+issue #185, rule 3 accepted every module whose last component ended with `External`.
+
+`extract` and `check-axioms` print two notes on stderr, each only if its list is not empty:
+
+```
+Note(rule 3): 2 project module(s) named FunsExternal or TypesExternal; rule 3 applies to their non-proof declarations: A.FunsExternal, A.TypesExternal
+Note(rule 3): 1 project module(s) end with External but are not FunsExternal or TypesExternal; rule 3 does not trust them: Toy.NotExternal
+```
+
+The first note names the modules that rule 3 applies to. It does not state a final status: a
+rule-3 declaration whose statement rests on a project `sorry` is still not trusted. The second
+note names the project modules that rule 3 accepted before issue #185 and does not accept now. Both
+lists hold project modules only, sorted by name.
+
 Kernel theorems (a `theorem` or a Prop-valued projection, which reads `kind: "projection"`) and
 any declaration whose type is a proposition (`def admitted : False := sorry`) get their normal
-status in a `*External` module. Every other declaration there is trusted as a model,
+status in a `FunsExternal` or `TypesExternal` module. Every other declaration there is trusted as a model,
 whatever its type. This includes a Prop-valued `def p : Prop`, and also `def e : Empty := sorry`
 or a subtype that carries a sorried proof field. No inhabitedness test is made.
 

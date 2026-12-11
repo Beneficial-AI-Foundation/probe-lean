@@ -343,7 +343,7 @@ def checkStatuses (fs : Failures) (data : Json) (helperHasRange ownSorryDirect :
   expect "probe:Tagged.p" "transitively-verified"
   check fs "Tagged.p has no trusted-reason" (reasonOf data "probe:Tagged.p").isNone
   expect "probe:showTagged" "verified"
-  -- Rule 3: the `*External` module convention.
+  -- Rule 3: the `FunsExternal` and `TypesExternal` module convention.
   expect "probe:externalOp" "trusted"
   check fs "externalOp trusted-reason is external" (reasonOf data "probe:externalOp" == some "external")
   expect "probe:usesExternal" "transitively-verified"
