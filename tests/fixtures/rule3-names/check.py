@@ -9,10 +9,11 @@ Run from this directory, after
     python3 check.py
 
 Rule 3 trusts the non-proofs of a module only if its last name component is
-`FunsExternal` or `TypesExternal`. `Toy.FunsExternal.a` is a trusted `sorry` model.
-`Toy.NotExternal.b` is not, because its module only ends with `External`. Each of
-`extract` and `check-axioms` prints exactly two `Note(rule 3):` lines, one for the
-covered module and one for the near miss.
+`FunsExternal` or `TypesExternal`. `Toy.a`, in the module `Toy.FunsExternal`, is a
+trusted `sorry` model. `Toy.b`, in the module `Toy.NotExternal`, is not, because its
+module only ends with `External`. Each of `extract` and `check-axioms` prints exactly
+two `Note(rule 3):` lines on stderr, one for the covered module and one for the near
+miss.
 """
 
 import glob
@@ -67,8 +68,10 @@ def main():
     expected = [COVERED, NEAR_MISS]
     got = rule3_lines("extract.stderr")
     check(f"extract stderr has exactly the two notes (got {got})", got == expected)
-    got = rule3_lines("check-axioms.err") + rule3_lines("check-axioms.out")
-    check(f"check-axioms output has exactly the two notes (got {got})", got == expected)
+    got = rule3_lines("check-axioms.err")
+    check(f"check-axioms stderr has exactly the two notes (got {got})", got == expected)
+    got = rule3_lines("check-axioms.out")
+    check(f"check-axioms stdout has no rule-3 note (got {got})", got == [])
 
     print()
     if failures:
