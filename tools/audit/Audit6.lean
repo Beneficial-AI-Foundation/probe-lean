@@ -68,11 +68,20 @@ def isRegisteredMatcher (env : Environment) (n : Name) : Bool :=
     | none => Meta.isMatcherCore env n
   | _ => false
 
+/-- Whether the type of `n` names `p`. The statement of a generated companion is
+    about its parent: `f.eq_1 : f [] = 0`, `T.below : ... → T ... → Prop`. A
+    hand-written declaration with such a name can be written before its parent
+    exists, and then its type cannot name it. -/
+def typeMentions (env : Environment) (n p : Name) : Bool :=
+  (env.find? n).any fun ci => ci.type.getUsedConstants.contains p
+
 /-- The kind of `n` when it is a child of a registered matcher, `none` otherwise.
     An equation lemma `eq_N` of a matcher, such as `foo.match_1.eq_1` or its private
     copy `_private.M.0.foo.match_1.eq_1` that another module realizes
     (`Lean.Meta.Match.MatchEqs`), is a `member`. Any other child, such as
-    `foo.match_1.splitter`, is `auxiliary`, like its matcher. Lean makes no `eq_def`
+    `foo.match_1.splitter`, is `auxiliary`, like its matcher. An `eq_N` whose type
+    does not name the matcher, such as a `foo.match_1.eq_9 : True` that a
+    metaprogram adds, is not an equation lemma, and this test gives it no kind. Lean makes no `eq_def`
     or `eq_unfold` for a matcher. This test runs before `Lean.Meta.declFromEqLikeName`,
     which skips a matcher when the matcher state is loaded and accepts it when the
     state is empty, as without `loadExts`. So a matcher child gets the same kind in
@@ -80,9 +89,13 @@ def isRegisteredMatcher (env : Environment) (n : Name) : Bool :=
 private def matcherChildKind (env : Environment) (n : Name) : Option GeneratedKind :=
   match n with
   | .str p s =>
-    if isRegisteredMatcher env p || isRegisteredMatcher env (privateToUserName p) then
-      some (if Meta.isEqnReservedNameSuffix s then .member else .auxiliary)
-    else none
+    let m := if isRegisteredMatcher env p then some p
+      else if isRegisteredMatcher env (privateToUserName p) then some (privateToUserName p)
+      else none
+    m.bind fun m =>
+      if !Meta.isEqnReservedNameSuffix s then some .auxiliary
+      else if typeMentions env n m then some .member
+      else none
   | _ => none
 
 /-- The declarations that the `coinductive` command adds under a coinductive predicate
@@ -105,13 +118,6 @@ private def otherModulePrivates (env : Environment) (p : Name) : Array Name :=
     env.header.moduleNames.filterMap fun m =>
       let q := mkPrivateNameCore m u
       if q != p && env.contains q then some q else none
-
-/-- Whether the type of `n` names `p`. The statement of a generated companion is
-    about its parent: `f.eq_1 : f [] = 0`, `T.below : ... → T ... → Prop`. A
-    hand-written declaration with such a name can be written before its parent
-    exists, and then its type cannot name it. -/
-def typeMentions (env : Environment) (n p : Name) : Bool :=
-  (env.find? n).any fun ci => ci.type.getUsedConstants.contains p
 
 /-- Whether `n = _private.L.0.x.s` is an equation lemma (`eq_N`, `eq_def`,
     `eq_unfold`) that module `L` realized for a private definition or matcher
@@ -199,7 +205,7 @@ private def isMotiveType : Expr → Bool
 /-- Whether `n` has the signature that `IndPredBelow.mkBelow` gives the `below` or
     `brecOn` of a predicate `v` whose block has `k` motives (its types and nested
     types): the parameters of `v`, the motives (`motive`, or `motive_1` to
-    `motive_k`, each a predicate `∀ xs, Sort u`), the indices and the major premise, and for `brecOn` then `F_1` to
+    `motive_k`, each a predicate `∀ xs, Sort u` over a type of the block), the indices and the major premise, and for `brecOn` then `F_1` to
     `F_k`. `numIndices` is the index count of the type that `n` recurses on: that of
     `v`, or for `below_N` and `brecOn_N` that of the recursor `rec_N` of the nested
     type, which can differ. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain,
@@ -217,7 +223,7 @@ private def hasIndPredBelowShape (env : Environment) (n : Name) (v : InductiveVa
     let major := pre + k + numIndices
     bs.size == major + 1 + (if isBRecOn then k else 0) &&
     (List.range k).all (fun i => bs[pre + i]? == some (motive i) &&
-      (ts[pre + i]?).any isMotiveType) &&
+      (ts[pre + i]?).any fun t => isMotiveType t && t.getUsedConstants.any v.all.contains) &&
     (!isBRecOn || (List.range k).all fun i => bs[major + 1 + i]? == some (.mkSimple s!"F_{i + 1}"))
   | none => false
 
@@ -290,8 +296,10 @@ Records that only Lean writes decide first:
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
    (`Lean.Meta.declFromEqLikeName`) whose type names `f` (`typeMentions`), a
    `member`. A metaprogram can add a range-less `f.eq_9 : True`, and it is not one.
-   With a range, under a matcher it must also be a numbered `eq_N` in the private
-   form that Lean gives matcher equations. Lean rejects a hand-written
+   With a range, it must be private or declared in the module of `f`: with the
+   module system, a public `f.eq_9` in another module is not reserved when `f`
+   does not expose its body. Under a matcher it must also be a numbered `eq_N` in
+   the private form that Lean gives matcher equations. Lean rejects a hand-written
    `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
    and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
    human can write `m.match_1.eq_unfold`, and its type can name the matcher.
@@ -333,8 +341,13 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if isIndPredBelow env n then some .member
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
   else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, sfx) =>
-      typeMentions env n f && (!hasRange || !isRegisteredMatcher env f ||
-        ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx)) then some .member
+      typeMentions env n f && (!hasRange ||
+        -- With the module system, Lean reserves only a private name for an equation
+        -- of an imported `f` whose body is not exposed, so a public `f.eq_9` of
+        -- another module can be hand-written.
+        ((privatePrefix? n).isSome || env.getModuleIdxFor? n == env.getModuleIdxFor? f) &&
+        (!isRegisteredMatcher env f ||
+          ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx))) then some .member
   else if hasRange then none
   -- An equation name that rule 6 rejected (its type does not name the definition)
   -- is not a reserved name that Lean made.

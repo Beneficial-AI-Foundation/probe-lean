@@ -392,6 +392,8 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
        deps.contains "probe:Gen.early.eq_9" &&
        deps.contains "probe:Gen.pickH.match_1.eq_unfold" &&
        !deps.contains "probe:Gen.gsize.eq_1")
+  check fs "Gen.five.eq_9 from another module with a range is an atom of kind theorem"
+    (kindOf data "probe:Gen.five.eq_9" == some "theorem")
   check fs "the hand-written Gen.CQ.below is an atom of kind inductive"
     (kindOf data "probe:Gen.CQ.below" == some "inductive")
   check fs "Gen.useSig lists SigP, sigF and sigG from the statement of sigF.eq_1"

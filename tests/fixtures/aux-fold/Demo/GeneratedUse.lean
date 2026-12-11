@@ -23,4 +23,17 @@ run_cmd liftCoreM <| addDecl (.thmDecl
   { name := mkPrivateNameCore `Demo.GeneratedUse `Gen.privF.eq_9, levelParams := [],
     type := mkConst ``True, value := mkConst ``Gen.machineTarget })
 
+-- `Gen.five.eq_9 : Gen.five = Gen.five` with a range, declared in this module, not
+-- in the module of `five`. With the module system, Lean reserves only a private
+-- name for an equation of an imported `five` whose body is not exposed, so a human
+-- can write this public theorem. It stays an atom (issue #170).
+open Lean Elab Command in
+run_cmd liftCoreM do
+  let ty : Expr := .forallE `x (mkConst ``Nat) (mkConst ``Nat) .default
+  addDecl (.thmDecl
+    { name := `Gen.five.eq_9, levelParams := [],
+      type := mkApp3 (mkConst ``Eq [1]) ty (mkConst ``Gen.five) (mkConst ``Gen.five),
+      value := mkApp2 (mkConst ``Eq.refl [1]) ty (mkConst ``Gen.five) })
+  addDeclarationRanges `Gen.five.eq_9 { range := default, selectionRange := default }
+
 end Gen

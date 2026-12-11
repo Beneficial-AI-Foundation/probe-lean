@@ -43,6 +43,8 @@ def main : IO UInt32 := do
     ("the imported hand-written Gen.CQ.below with a Prop motive is human-written",
       generatedKind env `Gen.CQ.below == none),
     ("the imported Gen.sigF.eq_1 is a member", generatedKind env `Gen.sigF.eq_1 == some .member),
+    ("the imported Gen.five.eq_9 with a range from another module is human-written",
+      generatedKind env `Gen.five.eq_9 (hasRange := true) == none),
     ("the imported documented private matcher equation is a member",
       generatedKind env (mkPrivateNameCore `Demo.Generated `Gen.pickH.match_1.eq_1) == some .member),
     ("the imported range-less privF.eq_9 that does not name privF is not generated",
