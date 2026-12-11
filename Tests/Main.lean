@@ -347,6 +347,13 @@ class inductive CQ : Nat → Prop
 inductive CQ.below (motive : Prop) (n : Nat) (h : CQ n) : Prop
   | mk : CQ.below motive n h
 
+/-- The same with a motive that is a predicate, but not over `CR`. -/
+class inductive CR : Nat → Prop
+  | base : CR 0
+  | step (n : Nat) : CR n → CR (n + 1)
+inductive CR.below (motive : Nat → Prop) (n : Nat) (h : CR n) : Prop
+  | mk : CR.below motive n h
+
 /-- A recursive definition whose equation lemma names another function, `sigG`. -/
 def sigG (n : Nat) : Nat := n
 def sigF : Nat → Nat
@@ -454,6 +461,11 @@ run_cmd do
     { name := `GenFixture.five.eq_9, levelParams := [], type := mkConst ``True,
       value := mkConst ``True.intro }
   liftCoreM <| addDecl (.thmDecl fakeEq)
+  -- A range-less `foo.match_1.eq_9 : True`: it does not name the matcher.
+  let fakeMatchEq : TheoremVal :=
+    { name := `GenFixture.foo.match_1.eq_9, levelParams := [], type := mkConst ``True,
+      value := mkConst ``True.intro }
+  liftCoreM <| addDecl (.thmDecl fakeMatchEq)
   liftTermElabM do discard <| realizeGlobalConstNoOverload (mkIdent ``GenFixture.sigF.eq_1)
   let env ← getEnv
   let kind (n : Name) := generatedKind env n
@@ -543,7 +555,8 @@ run_cmd do
       human ``GenFixture.foo.match_1.eq_unfold),
     ("a source name with a _ part is auxiliary", aux ``GenFixture._userWritten),
     ("a range-less child of a member is auxiliary", aux `GenFixture.Tree.rec.machine),
-    ("an eq_N name under a matcher is a member", mem `GenFixture.foo.match_1.eq_7),
+    ("an eq_N name under a matcher with no declaration is not a member",
+      !mem `GenFixture.foo.match_1.eq_7),
     ("an eq_def name under a matcher is auxiliary", aux `GenFixture.foo.match_1.eq_def),
     ("fold: a non-project congr_simp is foldable",
       classifyFoldCandidate env (fun _ => false) ``GenFixture.Point.mk.congr_simp == .foldable),
@@ -593,6 +606,10 @@ run_cmd do
       (equationStatementNames env `GenFixture.five.eq_9).isEmpty),
     ("a hand-written below whose motive is a Prop is human-written",
       human ``GenFixture.CQ.below),
+    ("a hand-written below whose motive is not over the predicate is human-written",
+      human ``GenFixture.CR.below),
+    ("a range-less foo.match_1.eq_9 : True is not a member (the fold enters it)",
+      aux `GenFixture.foo.match_1.eq_9),
     ("the fold adds edges to sigF and sigG for an occurrence of sigF.eq_1",
       let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
         classify := fun n => if n == ``GenFixture.sigF || n == ``GenFixture.sigG then .emitted
