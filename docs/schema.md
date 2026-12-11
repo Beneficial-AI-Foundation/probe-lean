@@ -552,16 +552,17 @@ A declaration is generated when one of these rules holds, in this order:
    theorem of a recursive inductive predicate (`below_N` and `brecOn_N` only for the `N` that Lean
    makes for a nested type, written as Lean writes it: `brecOn_1`, not `brecOn_01`), and its
    type names the predicate and has the signature that Lean gives it (the parameters, one
-   `motive` per type of the block, each a predicate over a type of the block, the indices, the major premise, and for `brecOn` the `F_i`). Lean does not tag the last two, but it makes them for every such
+   `motive` per type of the block, each a predicate over a type of the block whose index arguments are its own binders, the indices, the major premise, and for `brecOn` the `F_i`). Lean does not tag the last two, but it makes them for every such
    predicate that is not a `class inductive`, and nobody else can declare those names.
-4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`), and its type
-   names `f`. A metaprogram can add a range-less `f.eq_9 : True`, and it is not one. With a
-   range, it must also be private or declared in the module of `f`, because with the module
-   system a public `f.eq_9` in another module is not a reserved name. Under a matcher, only a numbered `eq_N` in the private form
+4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`): a theorem whose
+   type names `f`. A metaprogram can add a range-less `f.eq_9 : True` or a definition named
+   `f.eq_9`, and neither is one. With a range, it must also be declared in the module of `f`,
+   because with the module system Lean reserves neither `f.eq_9` nor its private form in a
+   module that imports an `f` whose body is not exposed. Under a matcher, only a numbered `eq_N` in the private form
    that Lean gives matcher equations counts. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),
    but a `theorem f.eq_99 : True` written before `f` passes.
 5. It has no declaration range, and its name has a form that Lean generates: an equation lemma
-   of a matcher whose type names the matcher, a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
+   of a matcher (a theorem whose type names the matcher), a name that Lean realizes on demand (`congr_simp`, `hcongr_N`, `induct`,
    `fun_cases`), a constructor lemma (`inj`,
    `injEq`, `sizeOf_spec`) under a constructor, a companion (`noConfusionType`, `ctorIdx`,
    `ctorElim`, `below_N`, ...) or a helper of `deriving DecidableEq` (`ofNat`) under an inductive type, or `casesOn` or `functor_unfold` under
@@ -630,7 +631,10 @@ unfolds `f`, so the kernel walk reaches every `sorry` under `f` from a theorem t
 `f.eq_5`. The statement names `f` and the functions that its right-hand side calls, which can
 include a function of a recursive block that `f` itself does not list (see
 [Recursive definitions](#recursive-definitions)). Reading the statement also gives the right `f`
-when two modules each have a private `f`. A
+when two modules each have a private `f`. Known limit (issue #175): the fold does not follow the proof of an equation lemma.
+Lean proves `f.eq_def` of a well-founded definition with the `@[wf_preprocess]` lemmas, which
+neither `f` nor the statement names. If such a lemma rests on a `sorry`, the kernel walk still
+marks the caller, but the graph has no path to the lemma. `verification-status` does not change. A
 direct reference keeps its usual place: the test for generated declarations, not the fold,
 decides whether it is listed.
 

@@ -354,6 +354,13 @@ class inductive CR : Nat → Prop
 inductive CR.below (motive : Nat → Prop) (n : Nat) (h : CR n) : Prop
   | mk : CR.below motive n h
 
+/-- The same with a motive over the predicate that fixes its index. -/
+class inductive CS : Nat → Prop
+  | base : CS 0
+  | step (n : Nat) : CS n → CS (n + 1)
+inductive CS.below (motive : CS 0 → Prop) (n : Nat) (h : CS n) : Prop
+  | mk : CS.below motive n h
+
 /-- A recursive definition whose equation lemma names another function, `sigG`. -/
 def sigG (n : Nat) : Nat := n
 def sigF : Nat → Nat
@@ -466,6 +473,15 @@ run_cmd do
     { name := `GenFixture.foo.match_1.eq_9, levelParams := [], type := mkConst ``True,
       value := mkConst ``True.intro }
   liftCoreM <| addDecl (.thmDecl fakeMatchEq)
+  -- A range-less definition `five.eq_8 : five 0 = five 0 → Nat`: it names `five`,
+  -- but it is not a theorem.
+  let five0 := mkApp (mkConst ``GenFixture.five) (mkRawNatLit 0)
+  let eqTy := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) five0 five0
+  liftCoreM <| addDecl (.defnDecl
+    { name := `GenFixture.five.eq_8, levelParams := [],
+      type := .forallE `h eqTy (mkConst ``Nat) .default,
+      value := .lam `h eqTy (mkRawNatLit 0) .default,
+      hints := .opaque, safety := .safe })
   liftTermElabM do discard <| realizeGlobalConstNoOverload (mkIdent ``GenFixture.sigF.eq_1)
   let env ← getEnv
   let kind (n : Name) := generatedKind env n
@@ -608,6 +624,10 @@ run_cmd do
       human ``GenFixture.CQ.below),
     ("a hand-written below whose motive is not over the predicate is human-written",
       human ``GenFixture.CR.below),
+    ("a hand-written below whose motive fixes the index is human-written",
+      human ``GenFixture.CS.below),
+    ("a range-less definition five.eq_8 that names five is human-written",
+      human `GenFixture.five.eq_8),
     ("a range-less foo.match_1.eq_9 : True is not a member (the fold enters it)",
       aux `GenFixture.foo.match_1.eq_9),
     ("the fold adds edges to sigF and sigG for an occurrence of sigF.eq_1",

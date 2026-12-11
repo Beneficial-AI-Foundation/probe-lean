@@ -45,6 +45,9 @@ def main : IO UInt32 := do
     ("the imported Gen.sigF.eq_1 is a member", generatedKind env `Gen.sigF.eq_1 == some .member),
     ("the imported Gen.five.eq_9 with a range from another module is human-written",
       generatedKind env `Gen.five.eq_9 (hasRange := true) == none),
+    ("the imported private Gen.five.eq_7 with a range from another module is human-written",
+      generatedKind env (mkPrivateNameCore `Demo.GeneratedUse `Gen.five.eq_7)
+        (hasRange := true) == none),
     ("the imported documented private matcher equation is a member",
       generatedKind env (mkPrivateNameCore `Demo.Generated `Gen.pickH.match_1.eq_1) == some .member),
     ("the imported range-less privF.eq_9 that does not name privF is not generated",

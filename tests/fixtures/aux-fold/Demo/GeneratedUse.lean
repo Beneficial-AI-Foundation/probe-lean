@@ -36,4 +36,17 @@ run_cmd liftCoreM do
       value := mkApp2 (mkConst ``Eq.refl [1]) ty (mkConst ``Gen.five) })
   addDeclarationRanges `Gen.five.eq_9 { range := default, selectionRange := default }
 
+-- The private form `_private.Demo.GeneratedUse.0.Gen.five.eq_7` with a range. With
+-- the module system, Lean 4.36.0 accepts `private theorem fh.eq_9 : fh = fh` in a
+-- module that imports an `fh` whose body is not exposed. It stays an atom.
+open Lean Elab Command in
+run_cmd liftCoreM do
+  let ty : Expr := .forallE `x (mkConst ``Nat) (mkConst ``Nat) .default
+  let n := mkPrivateNameCore `Demo.GeneratedUse `Gen.five.eq_7
+  addDecl (.thmDecl
+    { name := n, levelParams := [],
+      type := mkApp3 (mkConst ``Eq [1]) ty (mkConst ``Gen.five) (mkConst ``Gen.five),
+      value := mkApp2 (mkConst ``Eq.refl [1]) ty (mkConst ``Gen.five) })
+  addDeclarationRanges n { range := default, selectionRange := default }
+
 end Gen
