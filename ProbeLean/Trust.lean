@@ -79,8 +79,9 @@ def trustedReason (kind : DeclKind) (externallyVerified : Bool) (moduleName : Na
   else none
 
 /-- Whether trust for `reason` excuses the proof of a member of T. Rules 1 and 2 do: the
-    walks follow only the statement of such a constant (`AxiomCheck.statementChildren`).
-    Rule 3 does not (issue #182). A hand-written model has no reason to hold a `sorry`, so
+    taint walk follows only the statement of such a constant
+    (`AxiomCheck.statementChildren`), and the set walk lists the constant instead of a
+    `sorryAx` that its proof reaches (`SetNode.trusted`). Rule 3 does not (issue #182). A hand-written model has no reason to hold a `sorry`, so
     both walks follow its type and value like those of an untrusted constant, and a `sorry`
     in its body taints it and its callers. Rule 3 then only labels a clean model:
     `trusted-reason: "external"`. -/

@@ -225,7 +225,7 @@ The first matching category applies:
 | `project axiom`, `dependency axiom` | Any other axiom, or a name with an axiom version in any imported module, by membership in P. |
 | `trusted (<reason>)` | A member of T trusted by rule 1 or 2 that is not an axiom, with its `trusted-reason`. The summary line counts it under `trusted`. |
 
-The status walk is memoized and stops at the project boundary and at the proofs of the trusted base. It takes about a second on a 230-module project that depends on Mathlib. The assumption-set walk also enters dependency packages. It added 4 to 6 s (11 to 15%) to a 34 to 42 s `extract` of PrimeNumberTheoremAnd, and about 2.5 s (25 to 30%) to a 9 s `extract` of curve25519-dalek-lean-verify. `-m` and `-l` do not make either walk smaller.
+The status walk is memoized and stops at the project boundary and at the proofs of the members of the trusted base that rule 1 or 2 trusts. It takes about a second on a 230-module project that depends on Mathlib. The assumption-set walk also enters dependency packages. It added 4 to 6 s (11 to 15%) to a 34 to 42 s `extract` of PrimeNumberTheoremAnd, and about 2.5 s (25 to 30%) to a 9 s `extract` of curve25519-dalek-lean-verify. `-m` and `-l` do not make either walk smaller.
 
 ### `viewify`
 

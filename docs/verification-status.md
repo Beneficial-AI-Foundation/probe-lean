@@ -280,16 +280,16 @@ or value reaches a project `sorry`, the model loses its trust like any tainted m
 `"unverified"` if it names `sorryAx` itself, otherwise `"verified"` with `"status-origin":
 "kernel-taint"`. Every constant whose walk edges reach the model is tainted too. So
 `def e : Empty := sorry`, `def anything (α : Sort u) : α := sorry` and a subtype that carries a
-sorried proof field are tainted, whatever the proof test says about their type. A model with a
-clean body reads `"trusted"` with `"trusted-reason": "external"`. A model that uses an
+sorried proof field are tainted, whatever the proof test says about their type. A model whose
+type and value reach no project `sorry` reads `"trusted"` with `"trusted-reason": "external"`. A model that uses an
 `@[externally_verified]` lemma with a `sorry` proof and a clean statement stays clean, because rule
 2 excuses that proof. Up to 0.26.0 the walk followed only the statement of a model, and a `sorry`
 in its body was invisible to its callers.
 
 The proof test is `Meta.isProp` on the type, at default transparency. It misses a proof whose type
 is a proposition only at some universe level (`(α : Sort u) → α`) or behind an irreducible alias of
-`Prop`. Such a declaration then reads `"trusted"` instead of its normal status. That does not hide
-a `sorry`, because the walk follows its value. A stricter test would also catch the generated
+`Prop`. If its type and value reach no project `sorry`, such a declaration reads `"trusted"`
+instead of its normal status. That does not hide a `sorry`, because the walk follows its value. A stricter test would also catch the generated
 eliminators of models (`rec`, `casesOn`, `match_N` with a `Sort u` motive) and take them out of T.
 
 The `check-axioms` listing of T (`N trusted constant(s) (T):`, one

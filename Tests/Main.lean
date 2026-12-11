@@ -6434,8 +6434,8 @@ def runSuiteI (result : TestResult) : IO TestResult := do
 -- Rule-3 body walk (issue #182)
 --
 -- A rule-3 model keeps its `trusted-reason`, but both walks follow its type and
--- value (`excusesProof`, `Taint.excusingTrust`). These declarations are walked with
--- the trust map the production code builds for them.
+-- value (`excusesProof`, `Taint.excusingTrust`). The test builds the trust map by
+-- hand, with the reasons that `trustedReason` would give these declarations.
 -- ============================================================
 
 namespace R3Env
