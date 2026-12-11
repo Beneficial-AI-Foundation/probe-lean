@@ -1,7 +1,7 @@
 /-!
-Rule 3 of the trusted base: a non-proof declared in a `*External` module is
-trusted (reason `external`); theorems, and any other declaration whose type is a
-proposition, are not.
+Rule 3 of the trusted base: a non-proof declared in a `FunsExternal` or
+`TypesExternal` module is trusted (reason `external`); theorems, and any other
+declaration whose type is a proposition, are not.
 -/
 
 /-- Trusted by the module convention although its body is a `sorry`. -/

@@ -2066,9 +2066,11 @@ def testTrustedStatus (result : TestResult) : IO TestResult := do
     (tr .def "Pkg.ExternallyVerified" == none) result
   result ← test "External must end the module name, not be a component"
     (tr .def "Pkg.External.Funs" == none) result
-  result ← test "ModelsExternal is trusted" (tr .def "Pkg.ModelsExternal" == some "external") result
-  result ← test "deeply nested CustomExternal is trusted"
-    (tr .def "Deep.Path.CustomExternal" == some "external") result
+  result ← test "ModelsExternal is NOT trusted (#185)" (tr .def "Pkg.ModelsExternal" == none) result
+  result ← test "deeply nested CustomExternal is NOT trusted (#185)"
+    (tr .def "Deep.Path.CustomExternal" == none) result
+  result ← test "deeply nested TypesExternal is trusted"
+    (tr .def "Deep.Path.TypesExternal" == some "external") result
   result ← test "opaque in External is trusted" (tr .opaque "Pkg.FunsExternal" == some "external") result
   result ← test "instance in External is trusted" (tr .instance "Pkg.FunsExternal" == some "external") result
   -- Rule 3 excludes proofs, not just the `theorem` keyword: a `def admitted : False`
@@ -2102,6 +2104,48 @@ def testTrustedStatus (result : TestResult) : IO TestResult := do
   result ← test "isExternalModule"
     (isExternalModule `A.FunsExternal && !isExternalModule `A.External.B &&
      !isExternalModule `A.ExternalFuns) result
+  return result
+
+/-- Issue #185: rule 3 accepts only the module names `FunsExternal` and `TypesExternal`,
+    and two notes name the covered modules and the near misses. -/
+def testRule3ModuleNames (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing rule 3 module names (#185)..."
+  let yes := #[`A.FunsExternal, `A.TypesExternal, `FunsExternal, `A.B.TypesExternal]
+  result ← test "isExternalModule accepts the Aeneas names"
+    (yes.all isExternalModule) result
+  let no : Array Lean.Name := #[`A.NotExternal, `A.ModelsExternal, `A.External,
+    `A.FunsExternal_Template, `A.FunsExternal.B, `A.funsExternal, .anonymous,
+    Lean.Name.mkNum `A 3]
+  result ← test "isExternalModule rejects every other name"
+    (no.all (!isExternalModule ·)) result
+  result ← test "trustedReason: def in ModelsExternal is not trusted"
+    (trustedReason .def false `Pkg.ModelsExternal false == none) result
+  result ← test "isNearMissExternalModule: names that end with External"
+    (isNearMissExternalModule `A.NotExternal && isNearMissExternalModule `A.External &&
+     isNearMissExternalModule `A.funsExternal) result
+  result ← test "isNearMissExternalModule: not the Aeneas names or other suffixes"
+    (!isNearMissExternalModule `A.FunsExternal && !isNearMissExternalModule `A.FunsExternal_Template &&
+     !isNearMissExternalModule `A.FunsExternal.B && !isNearMissExternalModule .anonymous) result
+  let mods := #[`Z.TypesExternal, `Dep.FunsExternal, `Z.NotExternal, `A.FunsExternal,
+    `A.Use, `A.ModelsExternal, `Dep.OtherExternal]
+  let pf : ProjectFilter := { moduleIdxs := Std.HashSet.ofList [0, 2, 3, 4, 5] }
+  let (covered, nearMiss) := rule3ModuleLists mods pf
+  result ← test "rule3ModuleLists: project modules only, sorted"
+    (covered == #[`A.FunsExternal, `Z.TypesExternal]) result
+  result ← test "rule3ModuleLists: near misses, project modules only, sorted"
+    (nearMiss == #[`A.ModelsExternal, `Z.NotExternal]) result
+  result ← test "rule-3 note text"
+    (formatRule3ModulesNote #[`A.FunsExternal, `A.TypesExternal] ==
+      "Note(rule 3): 2 project module(s) named FunsExternal or TypesExternal; rule 3 applies \
+       to their non-proof declarations: A.FunsExternal, A.TypesExternal") result
+  result ← test "near-miss note text"
+    (formatNearMissExternalNote #[`Toy.NotExternal] ==
+      "Note(rule 3): 1 project module(s) end with External but are not FunsExternal or \
+       TypesExternal; rule 3 does not trust them: Toy.NotExternal") result
+  result ← test "rule-3 notes are empty for no modules"
+    (formatRule3ModulesNote #[] == "" && formatNearMissExternalNote #[] == "") result
   return result
 
 /-- The committed example extract artifact, produced by `tools/gen-fixture.sh`
@@ -6430,6 +6474,11 @@ def runSuiteI (result : TestResult) : IO TestResult := do
   result ← testRecursiveBodyDeps result
   return result
 
+def runSuiteJ (result : TestResult) : IO TestResult := do
+  let mut result := result
+  result ← testRule3ModuleNames result
+  return result
+
 def main : IO UInt32 := do
   let mut result : TestResult := { passed := 0, failed := 0 }
   result ← runSuiteA result
@@ -6441,6 +6490,7 @@ def main : IO UInt32 := do
   result ← runSuiteG result
   result ← runSuiteH result
   result ← runSuiteI result
+  result ← runSuiteJ result
 
   IO.println ""
   IO.println s!"Results: {result.passed} passed, {result.failed} failed"

@@ -23,7 +23,7 @@ defined by the parent document. probe-lean registers two `schema` values:
 empty.
 
 The example below shows `extract` output with three atoms. `hashRound` is a trusted model in a
-`*External` module. `check` reads `"verified"` with `"status-origin": "kernel-taint"` because its
+`FunsExternal` module. `check` reads `"verified"` with `"status-origin": "kernel-taint"` because its
 `sorry` sits in an auxiliary constant that is not an atom. `prove` is clean. The example omits the
 other atoms that the arrays name. Keys appear in descending order at every level, because
 `Json.mkObj` sorts them and the printer emits them reversed (see `AtomsOutput` in
@@ -65,8 +65,8 @@ other atoms that the arrays name. Keys appear in descending order at every level
       "codomain-is-prop": false,
       "codomain-head": "Nat",
       "code-text": { "lines-start": 10, "lines-end": 12 },
-      "code-path": "ArkLib/SumCheck/HashExternal.lean",
-      "code-module": "ArkLib.SumCheck.HashExternal",
+      "code-path": "ArkLib/SumCheck/FunsExternal.lean",
+      "code-module": "ArkLib.SumCheck.FunsExternal",
       "assumptions": []
     },
     "probe:ArkLib.SumCheck.Protocol.Verifier.check": {
@@ -466,8 +466,8 @@ The trusted base, one shared rule set (`ProbeLean/Trust.lean`) in precedence ord
 2. `"externally_verified"`: the declaration is in the `externally_verified` attribute's tag set,
    read from the environment however the tag was attached. Nothing that merely shares a tagged
    declaration's source range is in the set.
-3. `"external"`: a non-proof in a module whose name ends with `External`, trusted as a model
-   whatever its type. A non-proof is neither a kernel theorem (a `theorem` or a Prop-valued
+3. `"external"`: a non-proof in a module whose last name component is `FunsExternal` or
+   `TypesExternal`, trusted as a model whatever its type. A non-proof is neither a kernel theorem (a `theorem` or a Prop-valued
    projection, which reads `kind: "projection"`) nor Prop-typed.
 
 Trust excuses a declaration's proof, not its statement. The walk follows the type of a trusted

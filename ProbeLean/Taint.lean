@@ -84,6 +84,12 @@ structure ProjectTaint where
       a dependency package's root, see `dependencyRoots`): the boundary the walk stops
       at and trusts wholesale. Sorted, deduplicated and reported as a note. -/
   dependencyRoots : Array Name := #[]
+  /-- The project modules that rule 3 applies to (`isExternalModule`: `FunsExternal` or
+      `TypesExternal`). Sorted and reported as a note (`rule3ModuleLists`). -/
+  rule3Modules : Array Name := #[]
+  /-- The project modules whose last component ends with `External` but that rule 3
+      does not accept (`isNearMissExternalModule`). Sorted and reported as a note. -/
+  nearMissExternalModules : Array Name := #[]
   /-- |P|. -/
   pSize : Nat
   /-- Number of project modules imported. -/
@@ -238,6 +244,22 @@ def dependencyRoots (moduleNames : Array Name) (pFilter : ProjectFilter) : Array
       out := out.push root
   return out.qsort fun a b => a.toString < b.toString
 
+/-- The project modules (`moduleNames` indexed like `pFilter.moduleIdxs`) that rule 3
+    applies to, and the project modules whose name ends with `External` but that rule 3
+    does not accept (issue #185). Dependency modules are in neither list. Each list is
+    sorted by string. -/
+def rule3ModuleLists (moduleNames : Array Name) (pFilter : ProjectFilter)
+    : Array Name × Array Name := Id.run do
+  let mut covered : Array Name := #[]
+  let mut nearMiss : Array Name := #[]
+  for i in [:moduleNames.size] do
+    if !pFilter.moduleIdxs.contains i then continue
+    let m := moduleNames[i]!
+    if isExternalModule m then covered := covered.push m
+    else if isNearMissExternalModule m then nearMiss := nearMiss.push m
+  let lt := fun (a b : Name) => decide (a.toString < b.toString)
+  return (covered.qsort lt, nearMiss.qsort lt)
+
 /-- Whether the last component of `n` names one of Lean's on-demand realisations:
     `eq_<N>`, `eq_def`, `eq_unfold` (equation lemmas), `congr_simp`, `congr_<N>`,
     `hcongr_<N>` (congruence theorems), `congr_eq_<N>` (matcher congruence equations,
@@ -319,8 +341,8 @@ def computeAttributes (env : Environment) (projectPath : System.FilePath) (fileC
     attrs := attrs.insert name a
   return attrs
 
-/-- The constants rule 3 has to look at more closely: the constants of `*External`
-    modules that are not kernel theorems and not axioms (`propTypedNames`). -/
+/-- The constants rule 3 has to look at more closely: the constants of the
+    `FunsExternal` and `TypesExternal` modules (`isExternalModule`) that are not kernel theorems and not axioms (`propTypedNames`). -/
 def externalRule3Candidates (env : Environment) (consts : Array (Name × ConstantInfo))
     : Array (Name × ConstantInfo) :=
   let modNames := env.allImportedModuleNames
@@ -517,6 +539,7 @@ def computeProjectTaint (env : Environment) (projectPath : System.FilePath)
   let (crossHand, crossRealised) := crossNames.partition (!isRealisedTheoremName ·)
   let realised := (mergedRealised ++ crossRealised).qsort fun a b => a.toString < b.toString
   let roots := dependencyRoots env.header.moduleNames pFilter
+  let (rule3Modules, nearMissExternalModules) := rule3ModuleLists env.header.moduleNames pFilter
   let mergedVersions := mergedAll.foldl (init := {}) fun acc m => acc.insert m.declName m.versions
   let (extraEdges, dupAxioms) :=
     if computeAssumptions then duplicateVersions (headerModules env pFilter) else ({}, {})
@@ -530,6 +553,7 @@ def computeProjectTaint (env : Environment) (projectPath : System.FilePath)
   return ({ trust, taint, constants, merged := mergedHand, mergedVersions,
             crossWalked := crossHand, realised,
             tagSet, scanOnlyTags, tagOnly, generatedAxioms, dependencyRoots := roots,
+            rule3Modules, nearMissExternalModules,
             pSize := consts.size, moduleCount, assumptions, assumptionDepth, assumptionNodes,
             axiomVersions },
           attrs)
@@ -603,6 +627,24 @@ def formatDependencyRootsNote (roots : Array Name) : String :=
   if roots.isEmpty then "" else
     s!"Note: {roots.size} imported module root(s) outside the project are trusted wholesale \
       (Lean and dependency packages): {", ".intercalate (roots.map (·.toString)).toList}"
+
+/-- Printed once per run for `ProjectTaint.rule3Modules`. The note states which modules
+    rule 3 applies to, not a final status: a rule-3 declaration whose statement rests on
+    a project `sorry` is still not trusted. Empty when there are none. -/
+def formatRule3ModulesNote (mods : Array Name) : String :=
+  if mods.isEmpty then "" else
+    s!"Note(rule 3): {mods.size} project module(s) named FunsExternal or TypesExternal; \
+      rule 3 applies to their non-proof declarations: \
+      {", ".intercalate (mods.map (·.toString)).toList}"
+
+/-- Printed once per run for `ProjectTaint.nearMissExternalModules`, so that a project
+    that used another `*External` name does not lose its trust silently. Empty when
+    there are none. -/
+def formatNearMissExternalNote (mods : Array Name) : String :=
+  if mods.isEmpty then "" else
+    s!"Note(rule 3): {mods.size} project module(s) end with External but are not \
+      FunsExternal or TypesExternal; rule 3 does not trust them: \
+      {", ".intercalate (mods.map (·.toString)).toList}"
 
 /-- Printed per `ProjectTaint.scanOnlyTags` entry. The line states what the audit knows
     (set membership), not the final status: rule 1 still trusts an `axiom` in this
@@ -760,11 +802,15 @@ def assumptionReportLines (env : Environment) (pt : ProjectTaint) : Array String
     lines := lines.push (formatAssumptionLine n category count)
   return lines.push (formatAssumptionCategoryCounts categories)
 
-/-- Print the dependency-boundary, merged-declaration, cross-boundary,
+/-- Print the dependency-boundary, rule-3 module, merged-declaration, cross-boundary,
     realised-theorem, tag-audit and generated-axiom diagnostics to stderr. -/
 def reportTaintWarnings (pt : ProjectTaint) : IO Unit := do
   if !pt.dependencyRoots.isEmpty then
     IO.eprintln (formatDependencyRootsNote pt.dependencyRoots)
+  if !pt.rule3Modules.isEmpty then
+    IO.eprintln (formatRule3ModulesNote pt.rule3Modules)
+  if !pt.nearMissExternalModules.isEmpty then
+    IO.eprintln (formatNearMissExternalNote pt.nearMissExternalModules)
   if !pt.merged.isEmpty then
     IO.eprintln (formatMergedWarning pt.merged)
   if !pt.crossWalked.isEmpty then
