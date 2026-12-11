@@ -1,11 +1,13 @@
 /-!
 Rule 3 of the trusted base: a non-proof declared in a `*External` module is
 trusted (reason `external`); theorems, and any other declaration whose type is a
-proposition, are not.
+proposition, are not. The walk follows the body of a model too (issue #182), so the
+models here have clean bodies. `tests/fixtures/external-body` covers models with a
+`sorry` body.
 -/
 
-/-- Trusted by the module convention although its body is a `sorry`. -/
-def externalOp : Nat := sorry
+/-- Trusted by the module convention: a model with a clean body. -/
+def externalOp : Nat := 42
 
 /-- Its statement names the trusted `externalOp`: clean modulo the trusted base. -/
 theorem usesExternal : externalOp = externalOp := rfl
@@ -20,7 +22,7 @@ def admittedFact : (0 : Nat) < 1 := by sorry
 
 /-- A Prop-*valued* definition — its type is `Prop`, which is not itself a
 proposition — is a model like any other: `trusted`. -/
-def externalPred : Prop := sorry
+def externalPred : Prop := True
 
 /-- A model structure. Its type, constructor and data field are trusted by the module
 convention. The projection of its Prop field is a proof (Lean compiles it as a
