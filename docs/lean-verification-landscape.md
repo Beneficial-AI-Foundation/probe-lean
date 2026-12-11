@@ -155,7 +155,7 @@ These projects expose a fundamental challenge: **what is the "base set" for meas
 | Cedar | `def`s in `Cedar/Spec/` | Semi-automatic — module path heuristic |
 | secure-messaging | Scheme operations + security games | Requires domain knowledge |
 
-probe-lean can identify what IS specified (via the `specs` field — non-empty means theorems exist about this def), but determining what SHOULD be specified requires either curation (`is-relevant` config flag), module-path conventions, or custom attributes.
+probe-lean can identify what IS specified (via the `specs` field — non-empty means theorems exist about this def), but determining what SHOULD be specified requires either curation outside probe-lean (for example in probe-aeneas), module-path conventions, or custom attributes.
 
 ## Visualization: what graphs look like per project type
 
