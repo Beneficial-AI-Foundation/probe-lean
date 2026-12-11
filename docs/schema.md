@@ -453,7 +453,7 @@ every project module of the import closure (the set P, see
 | `"trusted"` | In T, and its statement (for rule 3, its type and value) does not rest on a project `sorry`. `trusted-reason` says why. |
 | `"unverified"` | The declaration's own type or value names `sorryAx` (a direct carrier). For a member of T by rule 1 or 2, only its type counts. |
 | `"verified"` | Locally sorry-free, but an unexcused project `sorry` is reachable from it. |
-| `"transitively-verified"` | No project `sorry` is reachable except through the proof of a trusted declaration ("clean modulo T"). |
+| `"transitively-verified"` | No project `sorry` is reachable except through the proof of a declaration trusted by rule 1 or 2 ("clean modulo T"). |
 | `"failed"` | Currently never produced. |
 
 Under `--skip-enrich`, atoms that are clean modulo T read `"verified"`, and
