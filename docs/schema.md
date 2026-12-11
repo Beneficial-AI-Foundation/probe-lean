@@ -212,9 +212,9 @@ target.
 ## Atom fields (`probe-lean/extract`)
 
 Every atom carries every field below unless the type says "or absent". The Source column says
-where the value comes from: auto (computed from the environment), config
-(`.verilib/probes/config.json`), attribute (a Lean attribute on the declaration), or docstring
-(the docstring of the declaration).
+where the value comes from: auto (computed from the environment), attribute (a Lean attribute on
+the declaration), or docstring (the docstring of the declaration). probe-lean reads no
+configuration from the target project.
 
 | Field | Type | Source | Description |
 |-------|------|--------|-------------|
@@ -230,11 +230,11 @@ where the value comes from: auto (computed from the environment), config
 | `code-path` | string | auto | Source path relative to the project root. |
 | `code-text` | object or null | auto | `{ "lines-start": N, "lines-end": N }`. |
 | `is-in-package` | bool | auto | Always `true`: probe-lean extracts only the project's own modules. Kept as a generic signal. |
-| `is-relevant` | bool | auto / config | See [Relevance](#relevance). |
-| `is-hidden` | bool | auto / config | See [Generated-code hiding](#generated-code-hiding). |
+| `is-relevant` | bool | auto | Always `true`. Kept for compatibility, see [Relevance](#relevance). |
+| `is-hidden` | bool | auto | See [Generated-code hiding](#generated-code-hiding). |
 | `is-lean-generated` | bool | auto | Core-Lean output: `deriving`-generated instance clusters and structure or class projections. |
-| `is-aeneas-generated` | bool | config + auto | Exists only because of Aeneas, see [Generated-code hiding](#generated-code-hiding). |
-| `is-ignored` | bool | config | From the config's `is-ignored` list. Always an editorial decision. |
+| `is-aeneas-generated` | bool | auto | Exists only because of Aeneas, see [Generated-code hiding](#generated-code-hiding). |
+| `is-ignored` | bool | auto | Always `false`. Kept for compatibility. |
 | `is-protected` | bool | auto | The declaration is `protected` (`Lean.isProtected`). A `private protected` declaration reads `true`. Output from before 0.24.0 has no field, and readers take `false`. |
 | `is-primary-spec` | bool | attribute + docstring | The declaration carries `@[primary_spec]`, or its docstring has the word `primary-spec`. This means tagged or marked, not chosen, see [spec-relationships.md](spec-relationships.md). |
 | `attributes` | array or absent | attribute | Lean attributes on the declaration. Absent when empty. Not evidence of trust, see [Attributes](#attributes). |
@@ -371,24 +371,22 @@ Not covered:
 
 ### Relevance
 
-When the config has no `relevant-crate`, `is-relevant` is `true` for every atom. When it has one,
-an atom without a `rust-source` reads `false`. Any other atom reads `true`
-only under three conditions: its source contains the crate name, does not start with `/`, and
-does not contain `/cargo/registry/`.
+`is-relevant` is `true` for every atom. Up to 0.25.0, the `relevant-crate` key of the target's
+`.verilib/probes/config.json` could set it to `false`. probe-lean stopped reading that file in
+0.26.0, because the target project is the code under audit, and its author could use the file to
+hide atoms. The field stays so that existing readers keep working.
 
 ### Generated-code hiding
 
-probe-lean sets `is-hidden` from the config's `is-hidden` list, and also on auto-detected
-generated atoms: `deriving` clusters, projections, and `@[step]` companions. Atoms that match a
-config suffix are flagged generated but not hidden.
+probe-lean sets `is-hidden` on auto-detected generated atoms only: `deriving` clusters,
+projections, and `@[step]` companions.
 
-An entry of the `is-hidden`, `is-ignored` and suffix lists matches the name without the private
-prefix, and also the code-name without `probe:`. For example, the entry `aux` matches every
-private `aux`, and the entry `_private.M.0.aux` matches only the `aux` of module `M`.
+The only `is-aeneas-generated` atoms are the companion theorems `X.mvcgen_spec` that Aeneas's
+`@[step]` adds next to a tagged `theorem X`.
 
-Two kinds of atom are `is-aeneas-generated`. The first has a name that ends with a suffix in the
-config's `extraction-artifact-suffixes`. The second is the companion theorem `X.mvcgen_spec` that
-Aeneas's `@[step]` adds next to a tagged `theorem X`.
+Up to 0.25.0, the target's `.verilib/probes/config.json` could also set `is-hidden`,
+`is-ignored` and `is-aeneas-generated` (through `extraction-artifact-suffixes`). probe-lean
+stopped reading that file in 0.26.0, for the reason in [Relevance](#relevance).
 
 After transitive enrichment, `extract` clears `is-hidden` on contaminated generated atoms. A
 contaminated generated atom reads `"verified"`, `"unverified"` or `"failed"`. This lets consumers
