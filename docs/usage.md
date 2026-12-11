@@ -244,7 +244,7 @@ probe-lean viewify <PROJECT_PATH> [OPTIONS]
 
 - It is not hidden.
 - It is not lean- or aeneas-generated.
-- It is relevant.
+- It is relevant (always true for output of 0.26.0 or later).
 - Its `code-path` ends with `Funs.lean`.
 
 [schema.md](schema.md), section "Molecules (`probe-lean/viewify`)", lists the molecule fields.

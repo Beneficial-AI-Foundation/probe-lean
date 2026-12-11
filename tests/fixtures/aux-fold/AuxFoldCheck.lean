@@ -171,10 +171,9 @@ one. The filename embeds the git commit (`lean_demo_<sha>.json`), so a leftover
 artifact from an earlier run would otherwise be picked silently and the check
 would assert on the wrong output.
 
-Matched on the `lean_` prefix, not just the `.json` extension: `.verilib/probes/`
-is also where a project's own `config.json` lives (`ProbeLean/Atomize.lean`), so
-giving this fixture a config — the way a test for the `is-hidden` / `is-ignored`
-filtering would — must not make the directory look like it holds two artifacts. -/
+Matched on the `lean_` prefix, not just the `.json` extension, so that another
+JSON file in `.verilib/probes/` (for example a leftover `config.json`, which
+probe-lean ignores since 0.26.0) does not look like a second artifact. -/
 def findArtifact (fs : Failures) : IO (Option System.FilePath) := do
   let dir : System.FilePath := ".verilib/probes"
   if !(← dir.pathExists) then

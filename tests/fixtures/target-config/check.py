@@ -7,10 +7,19 @@ Run from this directory, after
     probe-lean extract . -o out.json 2>extract.stderr
     python3 check.py
 
-`.verilib/probes/config.json` lists the `sorry` theorem `Cfg.bad` in `is-hidden`,
-`is-ignored` and `extraction-artifact-suffixes`, and sets `relevant-crate`. The
-project is the code under audit, so probe-lean must not read this file: every
-flag comes from automatic detection, and the `sorry` theorem stays visible.
+`.verilib/probes/config.json` lists the `sorry` theorem `Cfg.bad` in `is-hidden`
+and `is-ignored`, gives the suffix of the clean theorem `Cfg.good` in
+`extraction-artifact-suffixes`, and sets `relevant-crate`. The project is the code
+under audit, so probe-lean must not read this file: every flag comes from
+automatic detection, and the `sorry` theorem stays visible.
+
+The suffix names `Cfg.good` and not `Cfg.bad`. If it named `Cfg.bad`, a probe-lean
+that reads the file would mark `Cfg.bad` as generated, and the unhide pass for
+unverified generated atoms would clear its `is-hidden` again. The `is-hidden`
+check would then pass even though the file was read.
+
+The stderr check only guards against a future warning about the file. 0.25.0
+also printed nothing about it.
 """
 
 import json
@@ -39,6 +48,7 @@ def main():
     check("Cfg.bad is not ignored", bad.get("is-ignored") is False)
     check("Cfg.bad is not aeneas-generated", bad.get("is-aeneas-generated") is False)
     check("Cfg.bad is relevant", bad.get("is-relevant") is True)
+    check("Cfg.good is not aeneas-generated", good.get("is-aeneas-generated") is False)
     check("Cfg.good is relevant", good.get("is-relevant") is True)
     with open("extract.stderr") as fh:
         stderr = fh.read()
