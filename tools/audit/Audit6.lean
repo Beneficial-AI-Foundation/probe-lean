@@ -183,10 +183,23 @@ private def forallBinderNames : Expr → Array Name
   | .forallE n _ b _ => #[n] ++ forallBinderNames b
   | _ => #[]
 
+/-- The binder types of a `forall` type, outermost first. -/
+private def forallBinderTypes : Expr → Array Expr
+  | .forallE _ t b _ => #[t] ++ forallBinderTypes b
+  | _ => #[]
+
+/-- Whether `t` is a predicate type `∀ xs, Sort u` with at least one binder, the
+    type of a motive. -/
+private def isMotiveType : Expr → Bool
+  | .forallE _ _ b _ => match b with
+    | .sort _ => true
+    | _ => isMotiveType b
+  | _ => false
+
 /-- Whether `n` has the signature that `IndPredBelow.mkBelow` gives the `below` or
     `brecOn` of a predicate `v` whose block has `k` motives (its types and nested
     types): the parameters of `v`, the motives (`motive`, or `motive_1` to
-    `motive_k`), the indices and the major premise, and for `brecOn` then `F_1` to
+    `motive_k`, each a predicate `∀ xs, Sort u`), the indices and the major premise, and for `brecOn` then `F_1` to
     `F_k`. `numIndices` is the index count of the type that `n` recurses on: that of
     `v`, or for `below_N` and `brecOn_N` that of the recursor `rec_N` of the nested
     type, which can differ. Checked on Lean 4.28.0-rc1 and 4.36.0 for plain,
@@ -200,9 +213,11 @@ private def hasIndPredBelowShape (env : Environment) (n : Name) (v : InductiveVa
   match env.find? n with
   | some ci =>
     let bs := forallBinderNames ci.type
+    let ts := forallBinderTypes ci.type
     let major := pre + k + numIndices
     bs.size == major + 1 + (if isBRecOn then k else 0) &&
-    (List.range k).all (fun i => bs[pre + i]? == some (motive i)) &&
+    (List.range k).all (fun i => bs[pre + i]? == some (motive i) &&
+      (ts[pre + i]?).any isMotiveType) &&
     (!isBRecOn || (List.range k).all fun i => bs[major + 1 + i]? == some (.mkSimple s!"F_{i + 1}"))
   | none => false
 
@@ -250,6 +265,13 @@ private def isIndPredBelow (env : Environment) (n : Name) : Bool :=
     | _ => false
   | _ => false
 
+/-- Whether the last part of `n` is an equation suffix: `eq_N`, `eq_def` or
+    `eq_unfold`. -/
+def isEqnLikeName (n : Name) : Bool :=
+  match n with
+  | .str _ s => Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold"
+  | _ => false
+
 /-- What Lean records about `n` itself, without looking at its parent.
 
 Records that only Lean writes decide first:
@@ -266,9 +288,10 @@ Records that only Lean writes decide first:
 5. The `below` inductive or the `brecOn` theorem of a recursive inductive predicate
    (`isIndPredBelow`).
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
-   (`Lean.Meta.declFromEqLikeName`), a `member`. With a range, its type must name
-   `f` (`typeMentions`). Under a matcher it must also be a numbered `eq_N` in the
-   private form that Lean gives matcher equations. Lean rejects a hand-written
+   (`Lean.Meta.declFromEqLikeName`) whose type names `f` (`typeMentions`), a
+   `member`. A metaprogram can add a range-less `f.eq_9 : True`, and it is not one.
+   With a range, under a matcher it must also be a numbered `eq_N` in the private
+   form that Lean gives matcher equations. Lean rejects a hand-written
    `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
    and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
    human can write `m.match_1.eq_unfold`, and its type can name the matcher.
@@ -310,11 +333,12 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if isIndPredBelow env n then some .member
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
   else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, sfx) =>
-      !hasRange || (typeMentions env n f &&
-        (!isRegisteredMatcher env f ||
-          ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx))) then some .member
+      typeMentions env n f && (!hasRange || !isRegisteredMatcher env f ||
+        ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx)) then some .member
   else if hasRange then none
-  else if both isReservedName then some .auxiliary
+  -- An equation name that rule 6 rejected (its type does not name the definition)
+  -- is not a reserved name that Lean made.
+  else if both isReservedName && !isEqnLikeName n then some .auxiliary
   else if isOtherModulePrivateEqn env n then some .member
   else
     match n with
@@ -447,24 +471,21 @@ def Ctx.classify (c : Ctx) (n : Name) : Cls :=
     else if isProj then .emitted
     else .ignored
 
-/-- The definition `f` of a generated equation lemma `f.eq_N`, `f.eq_def` or
-`f.eq_unfold`, as `equationParent` in `ProbeLean/Analysis.lean`. The fold does not
-enter the lemma, but it adds an edge to `f` when `f` is emitted. -/
-def eqParent (env : Environment) (n : Name) : Option Name :=
+/-- The constants that the statement of a generated equation lemma `f.eq_N`,
+`f.eq_def` or `f.eq_unfold` names, as `equationStatementNames` in
+`ProbeLean/Analysis.lean`. The fold does not enter the lemma, but it adds an edge to
+each emitted constant that its statement names. -/
+def eqTargets (env : Environment) (n : Name) : Array Name :=
   match n with
-  | .str p s =>
-    if !(Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") then none
-    else if generatedKind env n != some .member then none
-    else
-      let isDef (q : Name) := env.find? q matches some (.defnInfo _)
-      if isDef p then some p
-      else if isDef (privateToUserName p) then some (privateToUserName p)
-      else (otherModulePrivates env p).find? isDef
-  | _ => none
+  | .str _ s =>
+    if !(Meta.isEqnReservedNameSuffix s || s == "eq_def" || s == "eq_unfold") then #[]
+    else if generatedKind env n != some .member then #[]
+    else ((env.find? n).map (·.type.getUsedConstants)).getD #[]
+  | _ => #[]
 
-/-- The emitted parent that an ignored occurrence `d` adds (`eqParent`), if any. -/
-def Ctx.parentTarget (c : Ctx) (d : Name) : Option Name :=
-  (eqParent c.env d).filter fun f => c.classify f == .emitted
+/-- The emitted constants that an ignored occurrence `d` adds (`eqTargets`). -/
+def Ctx.memberTargets (c : Ctx) (d : Name) : Array Name :=
+  (eqTargets c.env d).filter fun f => c.classify f == .emitted
 
 /-- Naive closure: fresh visited set per query, no cross-root memo. -/
 partial def closure (c : Ctx) (n : Name) (acc : Std.HashSet Name)
@@ -475,7 +496,7 @@ partial def closure (c : Ctx) (n : Name) (acc : Std.HashSet Name)
     match c.classify d with
     | .emitted  => (acc.insert d, seen)
     | .foldable => closure c d acc seen
-    | .ignored  => ((c.parentTarget d).elim acc acc.insert, seen)
+    | .ignored  => ((c.memberTargets d).foldl (·.insert ·) acc, seen)
     | _         => (acc, seen)
 
 /-- Everything reachable through `raw`'s foldable occurrences. Unfiltered: the
@@ -488,7 +509,7 @@ def reachFor (c : Ctx) (raw : Array Name) : Std.HashSet Name := Id.run do
       -- One fresh visited set per occurrence, mirroring `foldedDepsFrom`.
       let (acc', _) := closure c d acc {}
       acc := acc'
-    | .ignored => if let some f := c.parentTarget d then acc := acc.insert f
+    | .ignored => for f in c.memberTargets d do acc := acc.insert f
     | _ => pure ()
   return acc
 

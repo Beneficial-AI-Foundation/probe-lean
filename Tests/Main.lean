@@ -339,6 +339,20 @@ inductive CP.below : CP 0 → Prop
   | mk (h : CP 0) : CP.below h
 theorem CP.brecOn (h : CP 0) (_ : CP.below h) : CP 0 := h
 
+/-- A hand-written `below` with the generated binder names and count, but its
+    `motive` is a `Prop`, not a predicate. -/
+class inductive CQ : Nat → Prop
+  | base : CQ 0
+  | step (n : Nat) : CQ n → CQ (n + 1)
+inductive CQ.below (motive : Prop) (n : Nat) (h : CQ n) : Prop
+  | mk : CQ.below motive n h
+
+/-- A recursive definition whose equation lemma names another function, `sigG`. -/
+def sigG (n : Nat) : Nat := n
+def sigF : Nat → Nat
+  | 0 => sigG 0
+  | n + 1 => sigF n
+
 /-- A hand-written `early.eq_9` written before `early`: Lean checks only `eq_1`,
     `eq_def` and `eq_unfold` when it declares `early`. -/
 theorem early.eq_9 : True := trivial
@@ -435,6 +449,12 @@ run_cmd do
     { name := `GenFixture.Tree.rec.machine, levelParams := [], type := mkConst ``True,
       value := mkConst ``True.intro }
   liftCoreM <| addDecl (.thmDecl machine)
+  -- A range-less `five.eq_9 : True` in the same module: it does not name `five`.
+  let fakeEq : TheoremVal :=
+    { name := `GenFixture.five.eq_9, levelParams := [], type := mkConst ``True,
+      value := mkConst ``True.intro }
+  liftCoreM <| addDecl (.thmDecl fakeEq)
+  liftTermElabM do discard <| realizeGlobalConstNoOverload (mkIdent ``GenFixture.sigF.eq_1)
   let env ← getEnv
   let kind (n : Name) := generatedKind env n
   let aux (n : Name) := kind n == some .auxiliary
@@ -560,9 +580,25 @@ run_cmd do
       mem `GenFixture.NQ.below_1),
     ("a documented brecOn_1 of a nested type with its own index count is a member",
       mem `GenFixture.NQ.brecOn_1),
-    ("equationParent of five.eq_5 is five",
-      equationParent env ``GenFixture.five.eq_5 == some ``GenFixture.five),
-    ("equationParent of five is none", equationParent env ``GenFixture.five == none),
+    ("the statement of five.eq_5 names five",
+      (equationStatementNames env ``GenFixture.five.eq_5).contains ``GenFixture.five),
+    ("the statement of sigF.eq_1 names sigF and sigG",
+      (equationStatementNames env ``GenFixture.sigF.eq_1).contains ``GenFixture.sigF &&
+      (equationStatementNames env ``GenFixture.sigF.eq_1).contains ``GenFixture.sigG),
+    ("a definition has no equation statement names",
+      (equationStatementNames env ``GenFixture.five).isEmpty),
+    ("a range-less five.eq_9 : True in the same module is human-written",
+      human `GenFixture.five.eq_9),
+    ("a range-less five.eq_9 : True has no equation statement names",
+      (equationStatementNames env `GenFixture.five.eq_9).isEmpty),
+    ("a hand-written below whose motive is a Prop is human-written",
+      human ``GenFixture.CQ.below),
+    ("the fold adds edges to sigF and sigG for an occurrence of sigF.eq_1",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.sigF || n == ``GenFixture.sigG then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      let out := Id.run ((foldOccurrences w #[``GenFixture.sigF.eq_1]).run' {})
+      out.contains ``GenFixture.sigF && out.contains ``GenFixture.sigG),
     ("the fold adds an edge to five for an occurrence of five.eq_5",
       let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
         classify := fun n => if n == ``GenFixture.five then .emitted

@@ -392,6 +392,12 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
        deps.contains "probe:Gen.early.eq_9" &&
        deps.contains "probe:Gen.pickH.match_1.eq_unfold" &&
        !deps.contains "probe:Gen.gsize.eq_1")
+  check fs "the hand-written Gen.CQ.below is an atom of kind inductive"
+    (kindOf data "probe:Gen.CQ.below" == some "inductive")
+  check fs "Gen.useSig lists SigP, sigF and sigG from the statement of sigF.eq_1"
+    (let deps := depsOf data "probe:Gen.useSig" "dependencies"
+     deps.contains "probe:Gen.SigP" && deps.contains "probe:Gen.sigF" &&
+       deps.contains "probe:Gen.sigG" && !deps.contains "probe:Gen.sigF.eq_1")
   check fs "Gen.Box.rec.machine is not an atom"
     (data.getObjVal? "probe:Gen.Box.rec.machine").toOption.isNone
   check fs "Gen.useCongr reaches Gen.Point through the folded congr_simp"

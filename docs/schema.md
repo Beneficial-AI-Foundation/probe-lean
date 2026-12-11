@@ -552,10 +552,11 @@ A declaration is generated when one of these rules holds, in this order:
    theorem of a recursive inductive predicate (`below_N` and `brecOn_N` only for the `N` that Lean
    makes for a nested type, written as Lean writes it: `brecOn_1`, not `brecOn_01`), and its
    type names the predicate and has the signature that Lean gives it (the parameters, one
-   `motive` per type of the block, the indices, the major premise, and for `brecOn` the `F_i`). Lean does not tag the last two, but it makes them for every such
+   `motive` per type of the block, each a predicate, the indices, the major premise, and for `brecOn` the `F_i`). Lean does not tag the last two, but it makes them for every such
    predicate that is not a `class inductive`, and nobody else can declare those names.
-4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`). With a range,
-   its type must also name `f`. Under a matcher, only a numbered `eq_N` in the private form
+4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`), and its type
+   names `f`. A metaprogram can add a range-less `f.eq_9 : True`, and it is not one. With a
+   range, under a matcher, only a numbered `eq_N` in the private form
    that Lean gives matcher equations counts. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),
    but a `theorem f.eq_99 : True` written before `f` passes.
 5. It has no declaration range, and its name has a form that Lean generates: an equation lemma
@@ -623,8 +624,12 @@ The second is project constants with no declaration range. It does not traverse 
 declarations of kind `member`, axioms, inductives, constructors, recursors, `Quot`, or emitted
 atoms. Every equation lemma `f.eq_N` is a `member`, whatever `N` is, unless rule 1 makes it an
 `auxiliary` (`_f.eq_1` of a definition `_f`). The fold does not look through an equation lemma,
-but it adds an edge to its definition `f` when `f` is an atom: the proof of `f.eq_5` unfolds `f`,
-so the kernel walk reaches every `sorry` under `f` from a theorem that names only `f.eq_5`. A
+but it adds an edge to each atom that the statement of the lemma names: the proof of `f.eq_5`
+unfolds `f`, so the kernel walk reaches every `sorry` under `f` from a theorem that names only
+`f.eq_5`. The statement names `f` and the functions that its right-hand side calls, which can
+include a function of a recursive block that `f` itself does not list (see
+[Recursive definitions](#recursive-definitions)). Reading the statement also gives the right `f`
+when two modules each have a private `f`. A
 direct reference keeps its usual place: the test for generated declarations, not the fold,
 decides whether it is listed.
 
