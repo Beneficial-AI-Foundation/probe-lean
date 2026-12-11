@@ -14,6 +14,15 @@ theorem pickMatchEq : True := by
   have := @Gen.pick.match_1.eq_1.{1}
   trivial
 
+/-- Realizes the equation of the matcher of `Gen.pickD` here, as a private copy. -/
+theorem pickDMatchEq : True := by
+  have := @Gen.pickD.match_1.eq_1.{1}
+  trivial
+
+/-- Documented generated matcher equation, realized in this module: `add_decl_doc`
+    gives the private copy a range. It stays generated. -/
+add_decl_doc Gen.pickD.match_1.eq_1
+
 -- A range-less theorem `_private.Demo.GeneratedUse.0.Gen.privF.eq_9`: the name of an
 -- equation lemma that this module could realize for the private `privF` of
 -- `Demo.Generated`, but its statement does not name `privF`. It is not generated, so

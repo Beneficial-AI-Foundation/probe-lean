@@ -394,6 +394,8 @@ def checkGeneratedOutput (fs : Failures) (data : Json) : IO Unit := do
        !deps.contains "probe:Gen.gsize.eq_1")
   check fs "Gen.five.eq_9 from another module with a range is an atom of kind theorem"
     (kindOf data "probe:Gen.five.eq_9" == some "theorem")
+  check fs "the documented matcher equation of Gen.pickD realized in Demo.GeneratedUse is not an atom"
+    (data.getObjVal? "probe:_private.Demo.GeneratedUse.0.Gen.pickD.match_1.eq_1").toOption.isNone
   check fs "the private Gen.five.eq_7 from another module with a range is an atom"
     (kindOf data "probe:_private.Demo.GeneratedUse.0.Gen.five.eq_7" == some "theorem")
   check fs "the hand-written Gen.CQ.below is an atom of kind inductive"
