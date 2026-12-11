@@ -261,61 +261,413 @@ def testGeneratedCompanionTheoremNames (result : TestResult) : IO TestResult := 
   result ← test "parent itself not selected" (!got.contains `X.spec) result
   return result
 
--- Resolve generated declarations by name in testInternalNameComponents.
-def InternalNameFixture.foo (n : Option Nat) : Fin 5 :=
+-- ============================================================
+-- Generated declarations (issue #170): `generatedKind` reads Lean's records.
+-- The fixtures are elaborated here, so they have no module index and the checks
+-- read the live extension state. The imported names (`Nat.rec`, `False.elim`)
+-- come from module entries. `tests/fixtures/aux-fold` covers both on a built
+-- project, the way `extract` imports it.
+-- ============================================================
+
+namespace GenFixture
+
+def foo (n : Option Nat) : Fin 5 :=
   match n with
   | some _ => ⟨3, by decide⟩
   | none => 0
 
-theorem InternalNameFixture.cases (n : Nat) : n = n := by
+theorem cases (n : Nat) : n = n := by
   match n with
   | 0 | 1 | 2 => rfl
   | k+3 => rfl
 
-/-- The matcher and proof rule of `isInternalName` matches whole name components
-    (`match_<digits>(_<digits>)*`, `proof_<digits>`), not substrings. -/
-def testInternalNameComponents (result : TestResult) : IO TestResult := do
+/-- A recursive inductive predicate. Lean makes `Ev.below` and `Ev.brecOn` without a tag.
+    `add_decl_doc` gives `Ev.below` a declaration range. -/
+inductive Ev : Nat → Prop
+  | zero : Ev 0
+  | step (n : Nat) : Ev n → Ev (n + 2)
+
+/-- Documented generated `below`. -/
+add_decl_doc Ev.below
+
+/-- A hand-written `below_99` and `brecOn_99` under a recursive predicate that is not
+    nested: Lean makes no such names. -/
+inductive Ev.below_99 : Prop
+  | mk
+theorem Ev.brecOn_99 : True := trivial
+
+/-- A recursive predicate whose type is an alias of `Prop`-valued functions. -/
+abbrev EvPred := Nat → Prop
+inductive Ev2 : EvPred
+  | zero : Ev2 0
+  | step (n : Nat) : Ev2 n → Ev2 (n + 2)
+
+/-- Documented generated `below` under an alias type. -/
+add_decl_doc Ev2.below
+
+/-- A non-recursive predicate: Lean makes no `below` for it. -/
+inductive Flag : Nat → Prop
+  | on : Flag 0
+
+/-- A hand-written lookalike of a `below` inductive. -/
+inductive Flag.below : Prop
+  | mk
+
+/-- A nested recursive predicate (`numNested = 1`): Lean makes `NP.below_1` and
+    `NP.brecOn_1`. A hand-written `NP.brecOn_01` is not Lean's spelling. -/
+inductive NP : Prop
+  | leaf : NP
+  | node : And NP NP → NP
+theorem NP.brecOn_01 : True := trivial
+
+/-- A nested predicate whose nested type (`And`, no index) has another index count
+    than the predicate (one index). Documented `below_1` and `brecOn_1`. -/
+inductive NQ : Nat → Prop
+  | leaf : NQ 0
+  | node : And (NQ 1) (NQ 2) → NQ 3
+/-- Documented nested `below_1`. -/
+add_decl_doc NQ.below_1
+/-- Documented nested `brecOn_1`. -/
+add_decl_doc NQ.brecOn_1
+
+/-- A recursive `class inductive` predicate: Lean makes no `below` or `brecOn` for a
+    class, so these two are hand-written. -/
+class inductive CP : Nat → Prop
+  | base : CP 0
+  | step (n : Nat) : CP n → CP (n + 1)
+inductive CP.below : CP 0 → Prop
+  | mk (h : CP 0) : CP.below h
+theorem CP.brecOn (h : CP 0) (_ : CP.below h) : CP 0 := h
+
+/-- A hand-written `below` with the generated binder names and count, but its
+    `motive` is a `Prop`, not a predicate. -/
+class inductive CQ : Nat → Prop
+  | base : CQ 0
+  | step (n : Nat) : CQ n → CQ (n + 1)
+inductive CQ.below (motive : Prop) (n : Nat) (h : CQ n) : Prop
+  | mk : CQ.below motive n h
+
+/-- The same with a motive that is a predicate, but not over `CR`. -/
+class inductive CR : Nat → Prop
+  | base : CR 0
+  | step (n : Nat) : CR n → CR (n + 1)
+inductive CR.below (motive : Nat → Prop) (n : Nat) (h : CR n) : Prop
+  | mk : CR.below motive n h
+
+/-- The same with a motive over the predicate that fixes its index. -/
+class inductive CS : Nat → Prop
+  | base : CS 0
+  | step (n : Nat) : CS n → CS (n + 1)
+inductive CS.below (motive : CS 0 → Prop) (n : Nat) (h : CS n) : Prop
+  | mk : CS.below motive n h
+
+/-- A recursive definition whose equation lemma names another function, `sigG`. -/
+def sigG (n : Nat) : Nat := n
+def sigF : Nat → Nat
+  | 0 => sigG 0
+  | n + 1 => sigF n
+
+/-- A hand-written `early.eq_9` written before `early`: Lean checks only `eq_1`,
+    `eq_def` and `eq_unfold` when it declares `early`. -/
+theorem early.eq_9 : True := trivial
+def early : Nat → Nat
+  | 0 => 0
+  | n + 1 => n
+
+/-- A recursive predicate made a class after Lean generated its `below`. -/
+inductive Ev4 : Nat → Prop
+  | zero : Ev4 0
+  | step (n : Nat) : Ev4 n → Ev4 (n + 2)
+/-- Documented generated `below` of a predicate that becomes a class. -/
+add_decl_doc Ev4.below
+attribute [class] Ev4
+
+/-- An enumeration type: `deriving DecidableEq` adds `Color3.ofNat` and
+    `Color3.ofNat_ctorIdx` without a declaration range. -/
+inductive Color3 where
+  | r | g | b
+  deriving DecidableEq
+
+/-- A coinductive predicate: Lean adds `Inf.casesOn` and `Inf.functor_unfold` without
+    a declaration range, next to the flat inductive `Inf._functor`. -/
+coinductive Inf : Nat → Prop where
+  | step (n : Nat) : Inf (n + 1) → Inf n
+
+structure Point where
+  x : Nat
+  y : Nat
+
+inductive Tree where
+  | leaf
+  | node (l r : Tree)
+
+/-- Not a structure: its constructor named `mk` stays. -/
+inductive Box where
+  | mk (n : Nat)
+
+/-- Structural recursion: `size.eq_1`, `size.eq_2`, `size.eq_def`. -/
+def size : Tree → Nat
+  | .leaf => 0
+  | .node l r => size l + size r + 1
+
+/-- Five equations, so `five.eq_5` exists. The old suffix list stopped at `eq_3`. -/
+def five : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | _ => 4
+
+/-- Human-written names that end like generated ones. -/
+def Point.mk.foo : Nat := 0
+def Holder.mk : Nat := 1
+def Holder.elim : Nat := 2
+theorem Holder.bar.inj : True := trivial
+theorem Holder.eq_def : True := trivial
+/-- A hand-written theorem named like an equation whose statement names `five`. -/
+theorem Holder.eq_1 : five 0 = five 0 := rfl
+
+/-- Human-written names where Lean made nothing, under generated or companion
+    parents. Each has a declaration range, so the name rules do not apply. -/
+theorem Tree.below_custom : True := trivial
+theorem Tree.rec.user : True := trivial
+inductive Token : Prop
+  | tok
+theorem Token.ctorIdx : True := trivial
+theorem Tree.leaf.inj : True := trivial
+theorem foo.match_1.eq_unfold : True := trivial
+
+/-- A source name with a `_` part: generated by policy (`Name.isInternal`). -/
+def _userWritten : Nat := 7
+
+/-- Its own match shape, so Lean does not reuse another declaration's matcher. -/
+private def secret (n : Option Nat) (m : Nat) : Nat :=
+  match n, m with
+  | some k, 0 => k
+  | _, _ => 1
+
+/-- Realizes the equation lemmas, the matcher's splitter and equation lemma, and a
+    `congr_simp` theorem, which Lean creates on first use. -/
+theorem useGenerated : five 4 = 4 ∧ size .leaf = 0 := ⟨five.eq_5 4 (by omega) (by omega)
+  (by omega) (by omega), size.eq_1⟩
+
+end GenFixture
+
+open Lean Elab Command in
+run_cmd do
+  -- Realize the reserved names that `useGenerated` does not reference.
+  liftTermElabM do
+    for n in [``GenFixture.five.eq_def, `GenFixture.foo.match_1.splitter,
+        `GenFixture.foo.match_1.eq_1, `GenFixture.Point.mk.congr_simp] do
+      discard <| realizeGlobalConstNoOverload (mkIdent n)
+  -- A range-less theorem under a recursor, as a metaprogram adds it.
+  let machine : TheoremVal :=
+    { name := `GenFixture.Tree.rec.machine, levelParams := [], type := mkConst ``True,
+      value := mkConst ``True.intro }
+  liftCoreM <| addDecl (.thmDecl machine)
+  -- A range-less `five.eq_9 : True` in the same module: it does not name `five`.
+  let fakeEq : TheoremVal :=
+    { name := `GenFixture.five.eq_9, levelParams := [], type := mkConst ``True,
+      value := mkConst ``True.intro }
+  liftCoreM <| addDecl (.thmDecl fakeEq)
+  -- A range-less `foo.match_1.eq_9 : True`: it does not name the matcher.
+  let fakeMatchEq : TheoremVal :=
+    { name := `GenFixture.foo.match_1.eq_9, levelParams := [], type := mkConst ``True,
+      value := mkConst ``True.intro }
+  liftCoreM <| addDecl (.thmDecl fakeMatchEq)
+  -- A range-less definition `five.eq_8 : five 0 = five 0 → Nat`: it names `five`,
+  -- but it is not a theorem.
+  let five0 := mkApp (mkConst ``GenFixture.five) (mkRawNatLit 0)
+  let eqTy := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) five0 five0
+  liftCoreM <| addDecl (.defnDecl
+    { name := `GenFixture.five.eq_8, levelParams := [],
+      type := .forallE `h eqTy (mkConst ``Nat) .default,
+      value := .lam `h eqTy (mkRawNatLit 0) .default,
+      hints := .opaque, safety := .safe })
+  liftTermElabM do discard <| realizeGlobalConstNoOverload (mkIdent ``GenFixture.sigF.eq_1)
+  let env ← getEnv
+  let kind (n : Name) := generatedKind env n
+  let aux (n : Name) := kind n == some .auxiliary
+  let mem (n : Name) := kind n == some .member
+  let human (n : Name) := env.contains n && kind n == none
+  let secretMatcher := (env.constants.map₂.toList.map (·.1)).find? fun n =>
+    privateToUserName n == `GenFixture.secret.match_1
+  let checks : Array (String × Bool) := #[
+    ("a matcher is auxiliary", aux ``GenFixture.foo.match_1),
+    ("a grouped matcher is auxiliary", aux ``GenFixture.cases.match_1_1),
+    ("an abstracted proof is auxiliary", aux ``GenFixture.foo._proof_1),
+    ("a matcher's splitter is auxiliary (parent rule)",
+      aux `GenFixture.foo.match_1.splitter),
+    ("a matcher's equation lemma is a member",
+      (env.constants.map₂.toList.map (·.1)).any fun n =>
+        privateToUserName n == `GenFixture.foo.match_1.eq_1 && mem n),
+    ("a private declaration is human-written",
+      (env.constants.map₂.toList.map (·.1)).any fun n =>
+        privateToUserName n == `GenFixture.secret && human n),
+    ("a private declaration's matcher is auxiliary", secretMatcher.any aux),
+    ("a structure's mk is a member", mem ``GenFixture.Point.mk),
+    ("a documented below of an inductive predicate has a range",
+      (declRangeExt.find? env ``GenFixture.Ev.below).isSome),
+    ("a documented below of an inductive predicate is a member", mem ``GenFixture.Ev.below),
+    ("the brecOn of an inductive predicate is a member", mem ``GenFixture.Ev.brecOn),
+    ("a constructor of a below inductive is auxiliary", aux `GenFixture.Ev.below.step),
+    ("a hand-written below_99 under a non-nested predicate is human-written",
+      human ``GenFixture.Ev.below_99),
+    ("a hand-written brecOn_99 under a non-nested predicate is human-written",
+      human ``GenFixture.Ev.brecOn_99),
+    ("a documented below under a predicate typed by an alias is a member",
+      mem ``GenFixture.Ev2.below),
+    ("a hand-written below under a non-recursive predicate is human-written",
+      human ``GenFixture.Flag.below),
+    ("the below_1 of a nested predicate is a member", mem `GenFixture.NP.below_1),
+    ("the brecOn_1 of a nested predicate is a member", mem `GenFixture.NP.brecOn_1),
+    ("a hand-written brecOn_01 under a nested predicate is human-written",
+      human ``GenFixture.NP.brecOn_01),
+    ("a hand-written brecOn under a class predicate is human-written",
+      human ``GenFixture.CP.brecOn),
+    ("a hand-written below under a class predicate is human-written",
+      human ``GenFixture.CP.below),
+    ("a hand-written eq_9 written before its definition is human-written",
+      human ``GenFixture.early.eq_9),
+    ("the documented below of a predicate made a class later is a member",
+      mem ``GenFixture.Ev4.below),
+    ("a derived enum ofNat is auxiliary", aux `GenFixture.Color3.ofNat),
+    ("a derived enum ofNat_ctorIdx is auxiliary", aux `GenFixture.Color3.ofNat_ctorIdx),
+    ("imported: OfNat.ofNat is human-written", human ``OfNat.ofNat),
+    ("a coinductive casesOn is a member", mem `GenFixture.Inf.casesOn),
+    ("a coinductive functor_unfold is a member", mem `GenFixture.Inf.functor_unfold),
+    ("a coinductive's flat inductive is auxiliary", aux `GenFixture.Inf._functor),
+    ("the coinductive predicate is human-written", human ``GenFixture.Inf),
+    ("a coinductive's constructor is human-written", human `GenFixture.Inf.step),
+    ("casesOn is a member", mem ``GenFixture.Point.casesOn),
+    ("rec is a member", mem ``GenFixture.Point.rec),
+    ("injEq is a member", mem ``GenFixture.Point.mk.injEq),
+    ("inj is a member", mem ``GenFixture.Point.mk.inj),
+    ("sizeOf_spec is a member", mem ``GenFixture.Point.mk.sizeOf_spec),
+    ("noConfusion is a member", mem ``GenFixture.Point.noConfusion),
+    ("noConfusionType is a member", mem ``GenFixture.Point.noConfusionType),
+    ("ctorIdx is a member", mem ``GenFixture.Point.ctorIdx),
+    ("below is a member", mem ``GenFixture.Tree.below),
+    ("a constructor's elim is a member", mem ``GenFixture.Tree.leaf.elim),
+    ("an inductive's constructor is human-written", human ``GenFixture.Tree.leaf),
+    ("a non-structure constructor named mk is human-written", human ``GenFixture.Box.mk),
+    ("eq_1 is a member", mem ``GenFixture.size.eq_1),
+    ("eq_5 is a member", mem ``GenFixture.five.eq_5),
+    ("eq_def is a member", mem ``GenFixture.five.eq_def),
+    ("congr_simp is auxiliary", aux ``GenFixture.Point.mk.congr_simp),
+    ("_sunfold is auxiliary", aux ``GenFixture.size._sunfold),
+    ("the structure itself is human-written", human ``GenFixture.Point),
+    ("the recursive def is human-written", human ``GenFixture.five),
+    ("a lemma under a structure constructor is human-written",
+      human ``GenFixture.Point.mk.foo),
+    ("a def named mk is human-written", human ``GenFixture.Holder.mk),
+    ("a def named elim is human-written", human ``GenFixture.Holder.elim),
+    ("inj under a non-constructor is human-written", human ``GenFixture.Holder.bar.inj),
+    ("eq_def under a non-definition is human-written", human ``GenFixture.Holder.eq_def),
+    ("a below_ name under an inductive is human-written",
+      human ``GenFixture.Tree.below_custom),
+    ("a theorem under a recursor is human-written", human ``GenFixture.Tree.rec.user),
+    ("ctorIdx of a Prop inductive is human-written", human ``GenFixture.Token.ctorIdx),
+    ("inj of a nullary constructor is human-written", human ``GenFixture.Tree.leaf.inj),
+    ("eq_unfold under a matcher is human-written",
+      human ``GenFixture.foo.match_1.eq_unfold),
+    ("a source name with a _ part is auxiliary", aux ``GenFixture._userWritten),
+    ("a range-less child of a member is auxiliary", aux `GenFixture.Tree.rec.machine),
+    ("an eq_N name under a matcher with no declaration is not a member",
+      !mem `GenFixture.foo.match_1.eq_7),
+    ("an eq_def name under a matcher is auxiliary", aux `GenFixture.foo.match_1.eq_def),
+    ("fold: a non-project congr_simp is foldable",
+      classifyFoldCandidate env (fun _ => false) ``GenFixture.Point.mk.congr_simp == .foldable),
+    ("fold: a range-less child of a recursor is foldable",
+      classifyFoldCandidate env (fun _ => true) `GenFixture.Tree.rec.machine == .foldable),
+    ("fold: a non-project matcher equation is ignored",
+      classifyFoldCandidate env (fun _ => false) ``GenFixture.foo.match_1.eq_1 == .ignored),
+    ("a private matcher's splitter name is auxiliary",
+      secretMatcher.any fun m => aux (m ++ `splitter)),
+    ("imported: a private method-spec theorem is auxiliary (if the toolchain has it)",
+      let n := mkPrivateNameCore `Init.Grind.ToInt `Lean.Grind.instBEqIntInterval.beq_spec
+      !env.contains n || aux n),
+    ("imported: an equation realized for another module's private def is a member \
+      (if the toolchain has it)",
+      let n := mkPrivateNameCore `Init.Data.Array.Lemmas `Array.mapM.map.eq_1
+      !env.contains n || mem n),
+    ("imported: a splitter realized for another module's private matcher is auxiliary \
+      (if the toolchain has it)",
+      let n := mkPrivateNameCore `Init.Data.Array.Lemmas `Array.erase.match_1.splitter
+      !env.contains n || aux n),
+    ("imported: Nat.rec is a member", mem ``Nat.rec),
+    ("imported: Nat.casesOn is a member", mem ``Nat.casesOn),
+    ("imported: Nat.below is a member", mem ``Nat.below),
+    ("imported: Option.some.injEq is a member", mem ``Option.some.injEq),
+    ("imported: Prod.mk is a member", mem ``Prod.mk),
+    ("imported: a named structure constructor is human-written", human ``And.intro),
+    ("imported: Eq.ndrec is human-written", human ``Eq.ndrec),
+    ("imported: False.elim is human-written", human ``False.elim),
+    ("imported: Option.elim is human-written", human ``Option.elim),
+    ("an unknown name has no kind", kind `GenFixture.nope == none),
+    ("a documented below_1 of a nested type with its own index count has a range",
+      (declRangeExt.find? env `GenFixture.NQ.below_1).isSome),
+    ("a documented below_1 of a nested type with its own index count is a member",
+      mem `GenFixture.NQ.below_1),
+    ("a documented brecOn_1 of a nested type with its own index count is a member",
+      mem `GenFixture.NQ.brecOn_1),
+    ("the statement of five.eq_5 names five",
+      (equationStatementNames env ``GenFixture.five.eq_5).contains ``GenFixture.five),
+    ("the statement of sigF.eq_1 names sigF and sigG",
+      (equationStatementNames env ``GenFixture.sigF.eq_1).contains ``GenFixture.sigF &&
+      (equationStatementNames env ``GenFixture.sigF.eq_1).contains ``GenFixture.sigG),
+    ("a definition has no equation statement names",
+      (equationStatementNames env ``GenFixture.five).isEmpty),
+    ("a range-less five.eq_9 : True in the same module is human-written",
+      human `GenFixture.five.eq_9),
+    ("a range-less five.eq_9 : True has no equation statement names",
+      (equationStatementNames env `GenFixture.five.eq_9).isEmpty),
+    ("a hand-written below whose motive is a Prop is human-written",
+      human ``GenFixture.CQ.below),
+    ("a hand-written below whose motive is not over the predicate is human-written",
+      human ``GenFixture.CR.below),
+    ("a hand-written below whose motive fixes the index is human-written",
+      human ``GenFixture.CS.below),
+    ("a range-less definition five.eq_8 that names five is human-written",
+      human `GenFixture.five.eq_8),
+    ("a range-less foo.match_1.eq_9 : True is not a member (the fold enters it)",
+      aux `GenFixture.foo.match_1.eq_9),
+    ("the fold adds edges to sigF and sigG for an occurrence of sigF.eq_1",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.sigF || n == ``GenFixture.sigG then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      let out := Id.run ((foldOccurrences w #[``GenFixture.sigF.eq_1]).run' {})
+      out.contains ``GenFixture.sigF && out.contains ``GenFixture.sigG),
+    ("the fold adds an edge to five for an occurrence of five.eq_5",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.five then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      Id.run ((foldOccurrences w #[``GenFixture.five.eq_5]).run' {}) == #[``GenFixture.five]),
+    ("the fold adds no edge for a hand-written Holder.eq_1 outside the project filter",
+      let w : FoldWalk := { FoldWalk.ofEnv env (fun _ => false) with
+        classify := fun n => if n == ``GenFixture.five then .emitted
+          else classifyFoldCandidate env (fun _ => false) n }
+      (Id.run ((foldOccurrences w #[``GenFixture.Holder.eq_1]).run' {})).isEmpty),
+    ("isGeneratedDecl agrees", isGeneratedDecl env ``GenFixture.foo.match_1 &&
+      !isGeneratedDecl env ``GenFixture.five),
+    ("isStructuralMember is the member kind", isStructuralMember env ``GenFixture.Point.mk &&
+      !isStructuralMember env ``GenFixture.foo.match_1)]
+  let items ← checks.mapM fun (nm, ok) => `(($(quote nm), $(quote ok)))
+  elabCommand (← `(def $(mkIdent `generatedKindChecks) : Array (String × Bool) :=
+    #[$items,*]))
+
+/-- `generatedKind` on real elaborated declarations (issue #170). -/
+def testGeneratedKind (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
-  IO.println "Testing isInternalName name components..."
-  result ← test "quoted dot and underscore" (!isInternalName `Foo.«x._y») result
-  result ← test "generated matcher" (isInternalName ``InternalNameFixture.foo.match_1) result
-  result ← test "generated grouped matcher" (isInternalName ``InternalNameFixture.cases.match_1_1) result
-  result ← test "generated proof" (isInternalName ``InternalNameFixture.foo._proof_1) result
-  result ← test "matcher descendant" (isInternalName `Foo.match_17.splitter) result
-  result ← test "embedded match" (!isInternalName `Foo.symbols_match_count) result
-  result ← test "match prefix" (!isInternalName `Foo.match_only) result
-  result ← test "embedded proof" (!isInternalName `Foo.lemma_proof_of_x) result
-  result ← test "empty numeric suffix" (!isInternalName `Foo.match_) result
-  result ← test "partial numeric suffix" (!isInternalName `Foo.proof_1a) result
-  result ← test "empty matcher group" (!isInternalName `Foo.match_1__2) result
-  result ← test "nonnumeric matcher group" (!isInternalName `Foo.match_1_count) result
+  IO.println "Testing generatedKind..."
+  result ← test "generatedKind checks were generated" (generatedKindChecks.size ≥ 50) result
+  for (name, ok) in generatedKindChecks do
+    result ← test name ok result
   return result
 
 def testAnalysisHelpers (result : TestResult) : IO TestResult := do
   let mut result := result
-  IO.println ""
-  IO.println "Testing isInternalName..."
-  result ← test "underscore prefix" (isInternalName `_private) result
-  result ← test "internal marker" (isInternalName `Foo._bar) result
-  result ← test "proof marker" (isInternalName `Foo.proof_1) result
-  result ← test "bracket marker" (isInternalName `«Foo[1]») result
-  result ← test "normal name" (!isInternalName `Foo.bar) result
-  result ← test "normal def" (!isInternalName `myFunction) result
-
-  IO.println ""
-  IO.println "Testing auto-generated suffix filtering..."
-  result ← test "noConfusionType" (isInternalName `Tree.noConfusionType) result
-  result ← test "casesOn" (isInternalName `Point.casesOn) result
-  result ← test "rec" (isInternalName `Tree.rec) result
-  result ← test "mk" (isInternalName `Point.mk) result
-  result ← test "injEq" (isInternalName `Tree.leaf.injEq) result
-  result ← test "sizeOf_spec" (isInternalName `Point.mk.sizeOf_spec) result
-  result ← test "eq_1" (isInternalName `foo.eq_1) result
-  result ← test "elim" (isInternalName `Color.elim) result
-  result ← test "ctorIdx" (isInternalName `Point.ctorIdx) result
-  result ← test "toCtorIdx" (isInternalName `Point.toCtorIdx) result
-
   IO.println ""
   IO.println "Testing getDisplayName..."
   result ← test "simple name" (getDisplayName `foo == "foo") result
@@ -340,14 +692,10 @@ def testAnalysisHelpers (result : TestResult) : IO TestResult := do
 def testPrivateNames (result : TestResult) : IO TestResult := do
   let mut result := result
   -- A human-written private lemma `Bar.foo` in module `M` is stored as
-  -- `_private.M.0.Bar.foo`. It must survive filtering and keep its raw name.
+  -- `_private.M.0.Bar.foo` and keeps that raw name.
   let priv := Lean.mkPrivateNameCore `M `Bar.foo
-  -- A private declaration's compiler-generated helper is still internal.
-  let privHelper := Lean.mkPrivateNameCore `M `Bar.foo.match_1
   IO.println ""
   IO.println "Testing private name handling..."
-  result ← test "private lemma not filtered" (!isInternalName priv) result
-  result ← test "private helper still filtered" (isInternalName privHelper) result
   result ← test "private name recovered" (Lean.privateToUserName priv == `Bar.foo) result
   let privA := Lean.mkPrivateNameCore `A `aux
   let privB := Lean.mkPrivateNameCore `B `aux
@@ -3496,7 +3844,8 @@ run_cmd do
   mkAux `AuxFoldEnv.host._proof_9 (← `(AuxFoldEnv.viaBase)) "thm" true
   -- `opaque` body: value-bearing, so foldable.
   mkAux `AuxFoldEnv.noRangeOpaque (← `((0 : Nat))) "opaque" false
-  -- Structural-member suffix: value-bearing but deliberately not folded.
+  -- A `casesOn` name that Lean did not generate (`thing` is no inductive type):
+  -- not a structural member, so foldable like any range-less project theorem.
   mkAux `AuxFoldEnv.thing.casesOn (← `(AuxFoldEnv.viaBase)) "thm" false
   -- Relevant dependency in the *type* only.
   mkAux `AuxFoldEnv.typeOnlyAux (← `(fun (_ : AuxFoldEnv.Color) => (0 : Nat))) "def" false
@@ -3549,8 +3898,10 @@ run_cmd do
     ("non-internal project constant without a source range is foldable",
       cls `AuxFoldEnv.noRangeThm == .foldable),
     ("opaque body is foldable", cls `AuxFoldEnv.noRangeOpaque == .foldable),
-    ("structural-member suffix is not foldable",
-      cls `AuxFoldEnv.thing.casesOn == .ignored),
+    ("a generated structural member is not foldable",
+      cls `AuxFoldEnv.Color.casesOn == .ignored),
+    ("a member-like name that Lean did not generate is foldable",
+      cls `AuxFoldEnv.thing.casesOn == .foldable),
     ("emitted project theorem is a target", cls `AuxFoldEnv.base == .emitted),
     ("emitted project axiom is a target", cls `AuxFoldEnv.trustMe == .emitted),
     ("emitted project inductive is a target", cls `AuxFoldEnv.Color == .emitted),
@@ -3636,7 +3987,7 @@ def testFoldClassifierEnv (result : TestResult) : IO TestResult := do
   IO.println "Testing classifyFoldCandidate against a real environment..."
   -- Guard against the whole block silently vanishing.
   result ← test "environment-backed checks were generated"
-    (auxFoldEnvChecks.size ≥ 22) result
+    (auxFoldEnvChecks.size ≥ 23) result
   for (name, ok) in auxFoldEnvChecks do
     result ← test name ok result
   return result
@@ -5297,7 +5648,7 @@ def runSuiteA (result : TestResult) : IO TestResult := do
   result ← testPathToModuleName result
   result ← testConstants result
   result ← testAnalysisHelpers result
-  result ← testInternalNameComponents result
+  result ← testGeneratedKind result
   result ← testPrivateNames result
   result ← testSharedUtilities result
   result ← testTypeJsonSerialization result

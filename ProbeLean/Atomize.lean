@@ -435,10 +435,11 @@ private def buildAtoms (env : Environment) (projectPath : System.FilePath)
     (externalParentKind := fun n => (env.find? n).map (getDeclKind env n))
   let propTyped ← specProofNames env decls
   let emitted := decls.foldl (init := ({} : NameSet)) fun s d => s.insert d.name
+  let generated := generatedDepNames env decls
   let mut atoms : Array Atom := #[]
   for decl in decls do
     let atom ← declInfoToAtom env projectPath selFilter crate pathCache auxCache
-      emitted (attrs.getD decl.name default).attributes decl
+      emitted generated (attrs.getD decl.name default).attributes decl
     let atom := { atom with
       isProof := (env.find? decl.name).any (· matches .thmInfo _) ||
         propTyped.contains decl.name }

@@ -8,3 +8,5 @@ import Demo.StmtTaint
 import Demo.Fixpoint
 import Demo.Mutual
 import Demo.MutualModule
+import Demo.Generated
+import Demo.GeneratedUse

@@ -134,6 +134,18 @@ def main():
         check(f"{caller} lists Merge.Fix.mutual",
               fix in data.get(caller, {}).get("term-dependencies", [])
               and fix in data.get(caller, {}).get("dependencies", []))
+    rec_user = "probe:Nat.rec.user"
+    check("Nat.rec.user, range-less in its owner under a recursor, is an atom located in "
+          "Merge/FixRestate.lean",
+          data.get(rec_user, {}).get("code-path") == "Merge/FixRestate.lean")
+    rdef = data.get("probe:recUserDef", {}).get("dependencies", [])
+    check("recUserDef reaches the emitted Nat.rec.user through its auxiliary proof",
+          rec_user in rdef)
+    check("recUserDef does not list recUserTarget (the fold stops at the atom)",
+          "probe:recUserTarget" not in rdef)
+    check("recUserCaller lists Nat.rec.user",
+          rec_user in data.get("probe:recUserCaller", {}).get("term-dependencies", [])
+          and rec_user in data.get("probe:recUserCaller", {}).get("dependencies", []))
     restate = selected["FixRestate"]
     check("--module Merge.FixRestate: Merge.Fix.mutual is emitted from Merge/FixRestate.lean",
           restate.get(fix, {}).get("code-path") == "Merge/FixRestate.lean")
@@ -166,8 +178,9 @@ def main():
     check("no graph or build-log cross-check line (extract no longer prints them)",
           not any(old_cross_check_line(l) for l in stderr))
     check("the merged declarations are reported",
-          any(l.startswith("Warning: 3 declaration name(s) are declared by more than one project module")
-              and "shared" in l and "Merge.Fix.mutual" in l and "pairAx" in l for l in stderr))
+          any(l.startswith("Warning: 4 declaration name(s) are declared by more than one project module")
+              and "shared" in l and "Merge.Fix.mutual" in l and "Nat.rec.user" in l
+              and "pairAx" in l for l in stderr))
     check("no fallback: the whole project co-imported",
           not any("not imported" in l for l in stderr))
     check("no cross-boundary note (both declarers are project modules)",
