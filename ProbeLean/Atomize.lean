@@ -31,72 +31,6 @@ def parseToolchainVersion (tc : String) : String :=
   | [_, version] => version
   | _ => trimmed
 
-/-- Load probes config from .verilib/probes/config.json -/
-def loadUserConfig (projectPath : System.FilePath) : IO (Option Lean.Json) := do
-  let configPath := projectPath / ".verilib" / "probes" / "config.json"
-  if !(← configPath.pathExists) then
-    return none
-  let content ← IO.FS.readFile configPath
-  match Lean.Json.parse content with
-  | .error _ => return none
-  | .ok json => return some json
-
-/-- Load the is-hidden list from .verilib/probes/config.json -/
-def loadIsHiddenList (userConfig : Option Lean.Json) : Array String :=
-  match userConfig with
-  | none => #[]
-  | some userObj =>
-    match userObj.getObjValAs? (Array String) "is-hidden" with
-    | .error _ => #[]
-    | .ok arr => arr
-
-/-- Load the extraction-artifact-suffixes list from .verilib/probes/config.json.
-    Reads the `extraction-artifact-suffixes` config key for backward compatibility
-    but now feeds the `is-aeneas-generated` field. -/
-def loadAeneasGeneratedSuffixes (userConfig : Option Lean.Json) : Array String :=
-  match userConfig with
-  | none => #[]
-  | some userObj =>
-    match userObj.getObjValAs? (Array String) "extraction-artifact-suffixes" with
-    | .error _ => #[]
-    | .ok arr => arr
-
-/-- Load the is-ignored list from .verilib/probes/config.json -/
-def loadIsIgnoredList (userConfig : Option Lean.Json) : Array String :=
-  match userConfig with
-  | none => #[]
-  | some userObj =>
-    match userObj.getObjValAs? (Array String) "is-ignored" with
-    | .error _ => #[]
-    | .ok arr => arr
-
-/-- Load the relevant-crate from .verilib/probes/config.json -/
-def loadRelevantCrate (userConfig : Option Lean.Json) : String :=
-  match userConfig with
-  | none => ""
-  | some userObj =>
-    match userObj.getObjValAs? String "relevant-crate" with
-    | .error _ => ""
-    | .ok crate => crate
-
-/-- Check if a name ends with any of the given suffixes -/
-def hasAnySuffix (name : String) (suffixes : Array String) : Bool :=
-  suffixes.any fun suffix => name.endsWith suffix
-
-/-- Set isHidden, isAeneasGenerated, and isIgnored fields on atoms based on config.
-    An entry matches the user-facing name (`aux` matches every private `aux`) or the
-    code-name without `probe:` (`_private.M.0.aux` matches only the one of `M`). -/
-def markAtomFlags (atoms : Array Atom) (hiddenList : Array String) (aeneasGeneratedSuffixes : Array String) (ignoredList : Array String) : Array Atom :=
-  atoms.map fun atom =>
-    let names := #[(privateToUserName atom.leanName).toString, stripProbePrefix atom.name]
-    -- OR with any flag already set (e.g. auto-detected generated code), so config
-    -- adds to rather than overwrites automatic detection.
-    let isHidden := atom.isHidden || names.any hiddenList.contains
-    let isAeneasGenerated := atom.isAeneasGenerated ||
-      names.any (hasAnySuffix · aeneasGeneratedSuffixes)
-    let isIgnored := atom.isIgnored || names.any ignoredList.contains
-    { atom with isHidden := isHidden, isAeneasGenerated := isAeneasGenerated, isIgnored := isIgnored }
-
 /-- The kinds of a spec target (`isSpecTarget`). -/
 def specTargetKinds : List DeclKind := [.def, .abbrev, .instance, .opaque, .axiom]
 
@@ -421,7 +355,7 @@ def specProofNames (env : Environment) (decls : Array DeclInfo) : IO (Std.HashSe
     because of Aeneas (`is-aeneas-generated`). Either way the atom is kept in the
     atom set (not dropped), so the emitted graph still carries it. -/
 private def buildAtoms (env : Environment) (projectPath : System.FilePath)
-    (selFilter : ProjectFilter) (crate : String) (pathCache : ModulePathCache)
+    (selFilter : ProjectFilter) (pathCache : ModulePathCache)
     (auxCache : AuxDepCache) (attrs : Std.HashMap Name DeclAttrs)
     (decls : Array DeclInfo) : IO (Array Atom) := do
   -- Auto-detected `deriving`-generated instance clusters and attribute-macro
@@ -437,7 +371,7 @@ private def buildAtoms (env : Environment) (projectPath : System.FilePath)
   let emitted := decls.foldl (init := ({} : NameSet)) fun s d => s.insert d.name
   let mut atoms : Array Atom := #[]
   for decl in decls do
-    let atom ← declInfoToAtom env projectPath selFilter crate pathCache auxCache
+    let atom ← declInfoToAtom env projectPath selFilter pathCache auxCache
       emitted (attrs.getD decl.name default).attributes decl
     let atom := { atom with
       isProof := (env.find? decl.name).any (· matches .thmInfo _) ||
@@ -477,7 +411,7 @@ private def reportFoldStats (auxCache : AuxDepCache) : IO Unit := do
     become atoms and which dependencies count as project-internal. Atoms carry
     `leanName`, the join key for `applyTaintStatus`. -/
 def runAnalysisViaLakeEnv (projectPath : System.FilePath) (pp : PreparedProject)
-    (crate : String) (computeAssumptions : Bool := true)
+    (computeAssumptions : Bool := true)
     : IO (Except String (Array Atom × ProjectTaint)) := do
   let env ← match ← importProjectEnv projectPath pp with
     | .error msg => return .error msg
@@ -509,7 +443,7 @@ def runAnalysisViaLakeEnv (projectPath : System.FilePath) (pp : PreparedProject)
   -- One fold state per run: its closure cache is keyed to this `Environment`
   -- and this project filter, and extraction is sequential (see `FoldState`).
   let auxCache : AuxDepCache ← IO.mkRef {}
-  let atoms ← buildAtoms env projectPath atomFilter crate pathCache auxCache attrs decls
+  let atoms ← buildAtoms env projectPath atomFilter pathCache auxCache attrs decls
   reportFoldStats auxCache
   return .ok (atoms, pt)
 
