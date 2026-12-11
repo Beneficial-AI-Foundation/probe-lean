@@ -92,6 +92,25 @@ inductive CP.below : CP 0 → Prop
 
 theorem CP.brecOn (h : CP 0) (_ : CP.below h) : CP 0 := h
 
+/-- A hand-written `below` with the binder names and count of a generated one, but
+    its `motive` is a `Prop`, not a predicate. It stays an atom. -/
+class inductive CQ : Nat → Prop
+  | base : CQ 0
+  | step (n : Nat) : CQ n → CQ (n + 1)
+
+inductive CQ.below (motive : Prop) (n : Nat) (h : CQ n) : Prop
+  | mk : CQ.below motive n h
+
+/-- `sigF.eq_1 : sigF 0 = sigG 0` names `sigG`. `useSig` names only `SigP` and the
+    equation lemma, so its edges to `sigF` and `sigG` come from the statement of
+    the lemma. -/
+def sigG (n : Nat) : Nat := n
+def sigF : Nat → Nat
+  | 0 => sigG 0
+  | n + 1 => sigF n
+def SigP : Prop := sigF 0 = sigG 0
+theorem useSig : True := (fun (_ : SigP) => trivial) sigF.eq_1
+
 /-- A nested recursive predicate: Lean makes `NP.brecOn_1`, not `NP.brecOn_01`. -/
 inductive NP : Prop
   | leaf : NP
