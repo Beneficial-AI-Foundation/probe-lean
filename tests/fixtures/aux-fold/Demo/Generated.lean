@@ -133,6 +133,12 @@ def pickH (n : Nat) : Nat :=
   | 0 => 1
   | _ => 2
 
+/-- A matcher whose equation `Demo.GeneratedUse` realizes and documents. -/
+def pickD (n : Nat) (m : Option Nat) : Nat :=
+  match m, n with
+  | some k, 1 => k
+  | _, _ => 2
+
 theorem pickH.match_1.eq_unfold : @pickH.match_1.{1} = @pickH.match_1.{1} := rfl
 
 /-- Documented generated matcher equation: Lean stores it as the private

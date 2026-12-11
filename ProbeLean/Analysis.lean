@@ -308,10 +308,10 @@ Records that only Lean writes decide first:
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
    (`Lean.Meta.declFromEqLikeName`), a `member`. It must be a theorem whose type
    names `f` (`typeMentions`): a metaprogram can add a range-less `f.eq_9 : True` or
-   a definition named `f.eq_9`, and neither is one. With a range, it must be
-   declared in the module of `f`: with the module system, Lean reserves neither
-   `f.eq_9` nor its private form in a module that imports an `f` whose body is not
-   exposed. Under a matcher it must also be a numbered `eq_N` in
+   a definition named `f.eq_9`, and neither is one. With a range, an equation of a
+   definition must be declared in the module of `f`: with the module system, Lean
+   reserves neither `f.eq_9` nor its private form in a module that imports an `f`
+   whose body is not exposed. Under a matcher it must also be a numbered `eq_N` in
    the private form that Lean gives matcher equations. Lean rejects a hand-written
    `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
    and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
@@ -355,12 +355,14 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
   else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, sfx) =>
       isTheorem env n && typeMentions env n f && (!hasRange ||
+        -- Lean realizes a matcher equation in the module that uses it, as a private
+        -- copy, so `add_decl_doc` can give it a range in another module.
+        if isRegisteredMatcher env f then
+          (privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx
         -- With the module system, Lean does not reserve `f.eq_9` or its private form
         -- in a module that imports an `f` whose body is not exposed (checked on
         -- 4.36.0), so a human can write either one there.
-        env.getModuleIdxFor? n == env.getModuleIdxFor? f &&
-        (!isRegisteredMatcher env f ||
-          ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx))) then some .member
+        else env.getModuleIdxFor? n == env.getModuleIdxFor? f) then some .member
   else if hasRange then none
   -- An equation name that rule 6 rejected (its type does not name the definition)
   -- is not a reserved name that Lean made.
@@ -1642,8 +1644,9 @@ instead (`FoldWalk.memberTargets`). Reading the statement, not a parent name, al
 gives the right `f` when two modules have a private `f`, and it covers a callee
 that the unfolding equation of `f` names but `f` itself does not list (a tainted
 function of a recursive block, see `blockCalleesOf`). -/
-def equationStatementNames (env : Environment) (n : Name) : Array Name :=
-  if !isEqnLikeName n || generatedKind env n != some .member then #[]
+def equationStatementNames (env : Environment) (n : Name)
+    (isMember : Bool := generatedKind env n == some .member) : Array Name :=
+  if !isEqnLikeName n || !isMember then #[]
   else ((env.find? n).map (·.type.getUsedConstants)).getD #[]
 
 /-- A traversal policy: the out-edges to follow and how to classify what they
@@ -1670,7 +1673,11 @@ def FoldWalk.ofEnv (env : Environment) (isProjectMember : Name → Bool)
     (isEmitted : Name → Bool := fun _ => false) : FoldWalk :=
   { children := constChildrenEmitted env
     classify := fun n => classifyFoldCandidate env isProjectMember n isEmitted
-    memberTargets := equationStatementNames env }
+    -- The fold calls `memberTargets` only for a constant that `classify` made
+    -- `.ignored`: not emitted and not folded. An external constant cannot name an
+    -- emitted atom, so `generatedKind` need not run again (it can scan the module
+    -- list for a private name).
+    memberTargets := fun n => equationStatementNames env n (isMember := true) }
 
 /-- Project-emitted constants reachable from `n` through foldable nodes only.
 

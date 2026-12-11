@@ -556,7 +556,7 @@ A declaration is generated when one of these rules holds, in this order:
    predicate that is not a `class inductive`, and nobody else can declare those names.
 4. It is an equation lemma of a definition `f` (`eq_N`, `eq_def`, `eq_unfold`): a theorem whose
    type names `f`. A metaprogram can add a range-less `f.eq_9 : True` or a definition named
-   `f.eq_9`, and neither is one. With a range, it must also be declared in the module of `f`,
+   `f.eq_9`, and neither is one. With a range, an equation of a definition must also be declared in the module of `f`,
    because with the module system Lean reserves neither `f.eq_9` nor its private form in a
    module that imports an `f` whose body is not exposed. Under a matcher, only a numbered `eq_N` in the private form
    that Lean gives matcher equations counts. Lean rejects a hand-written `f.eq_1` ("is a reserved name"),

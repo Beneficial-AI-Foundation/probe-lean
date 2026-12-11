@@ -319,10 +319,10 @@ Records that only Lean writes decide first:
 6. An equation lemma: `eq_N`, `eq_def` or `eq_unfold` of a safe definition `f`
    (`Lean.Meta.declFromEqLikeName`), a `member`. It must be a theorem whose type
    names `f` (`typeMentions`): a metaprogram can add a range-less `f.eq_9 : True` or
-   a definition named `f.eq_9`, and neither is one. With a range, it must be
-   declared in the module of `f`: with the module system, Lean reserves neither
-   `f.eq_9` nor its private form in a module that imports an `f` whose body is not
-   exposed. Under a matcher it must also be a numbered `eq_N` in
+   a definition named `f.eq_9`, and neither is one. With a range, an equation of a
+   definition must be declared in the module of `f`: with the module system, Lean
+   reserves neither `f.eq_9` nor its private form in a module that imports an `f`
+   whose body is not exposed. Under a matcher it must also be a numbered `eq_N` in
    the private form that Lean gives matcher equations. Lean rejects a hand-written
    `f.eq_1` ("is a reserved name"), but a `f.eq_99 : True` written before `f` passes,
    and it cannot name `f`. Lean does not reserve `eq_unfold` under a matcher, so a
@@ -366,12 +366,14 @@ private def ownGeneratedKind (env : Environment) (n : Name)
   else if !hasRange && (matcherChildKind env n).isSome then matcherChildKind env n
   else if both fun e m => (Meta.declFromEqLikeName e m).any fun (f, sfx) =>
       isTheorem env n && typeMentions env n f && (!hasRange ||
+        -- Lean realizes a matcher equation in the module that uses it, as a private
+        -- copy, so `add_decl_doc` can give it a range in another module.
+        if isRegisteredMatcher env f then
+          (privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx
         -- With the module system, Lean does not reserve `f.eq_9` or its private form
         -- in a module that imports an `f` whose body is not exposed (checked on
         -- 4.36.0), so a human can write either one there.
-        env.getModuleIdxFor? n == env.getModuleIdxFor? f &&
-        (!isRegisteredMatcher env f ||
-          ((privatePrefix? n).isSome && Meta.isEqnReservedNameSuffix sfx))) then some .member
+        else env.getModuleIdxFor? n == env.getModuleIdxFor? f) then some .member
   else if hasRange then none
   -- An equation name that rule 6 rejected (its type does not name the definition)
   -- is not a reserved name that Lean made.

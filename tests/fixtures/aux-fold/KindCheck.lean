@@ -43,6 +43,12 @@ def main : IO UInt32 := do
     ("the imported hand-written Gen.CQ.below with a Prop motive is human-written",
       generatedKind env `Gen.CQ.below == none),
     ("the imported Gen.sigF.eq_1 is a member", generatedKind env `Gen.sigF.eq_1 == some .member),
+    ("the documented matcher equation realized in another module has a range",
+      (declRangeExt.find? env
+        (mkPrivateNameCore `Demo.GeneratedUse `Gen.pickD.match_1.eq_1)).isSome),
+    ("the documented matcher equation realized in another module is a member",
+      generatedKind env (mkPrivateNameCore `Demo.GeneratedUse `Gen.pickD.match_1.eq_1)
+        == some .member),
     ("the imported Gen.five.eq_9 with a range from another module is human-written",
       generatedKind env `Gen.five.eq_9 (hasRange := true) == none),
     ("the imported private Gen.five.eq_7 with a range from another module is human-written",
