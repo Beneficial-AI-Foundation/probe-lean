@@ -428,16 +428,6 @@ def getDeclRustSource (env : Environment) (name : Name) : IO (Option String) := 
       else return none
     else return none
 
-/-- Check if a source path indicates a relevant (crate-internal) function -/
-def isRelevantSource (source : Option String) (crate : String) : Bool :=
-  match source with
-  | none => false  -- No source info -> not relevant
-  | some s =>
-    -- Must contain crate name and not be from external sources
-    containsSubstring s crate &&
-    !s.startsWith "/" &&  -- External paths start with /rustc/ or /cargo/
-    !containsSubstring s "/cargo/registry/"
-
 -- ============================================================
 -- Neutral codomain facts (pure, .olean-derived)
 -- Computed here, once, during the environment walk, so an external classifier
@@ -1506,7 +1496,7 @@ def declAttributes (env : Environment) (projectPath : System.FilePath) (fileCach
     too. `emitted` is the name set of the declarations that this run emits as atoms
     (`isGeneratedFixpointBody`). -/
 def declInfoToAtom (env : Environment) (projectPath : System.FilePath) (projFilter : ProjectFilter)
-    (crate : String) (pathCache : ModulePathCache) (auxCache : AuxDepCache)
+    (pathCache : ModulePathCache) (auxCache : AuxDepCache)
     (emitted : NameSet) (attrs : Array String) (info : DeclInfo) : IO Atom := do
   let sourcePathStr ← match info.sourceInfo with
     | some _ => moduleSourcePathCached pathCache env projectPath info.moduleName
@@ -1544,7 +1534,6 @@ def declInfoToAtom (env : Environment) (projectPath : System.FilePath) (projFilt
       directProjTypeDeps directProjTermDeps
 
   let rustSource ← getDeclRustSource env info.name
-  let isRelevant := if crate.isEmpty then true else isRelevantSource rustSource crate
   -- Tagged `@[primary_spec]`, or marked by the word `primary-spec` in its docstring.
   -- Rule 1, the `dependencies` fallback, the generated-theorem exception and the
   -- collision warning read this one flag, so the two forms behave the same.
@@ -1564,7 +1553,6 @@ def declInfoToAtom (env : Environment) (projectPath : System.FilePath) (projFilt
     codePath := sourcePathStr
     codeText := if sourcePathStr.isEmpty then none else info.sourceInfo
     kind := info.kind
-    isRelevant := isRelevant
     isInPackage := true
     isProtected := Lean.isProtected env info.name
     rustSource := rustSource

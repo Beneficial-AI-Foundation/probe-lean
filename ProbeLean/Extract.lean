@@ -342,7 +342,7 @@ private def runEnrichStep (config : ExtractConfig) (atoms : Array UnifiedAtom) :
   IO.println s!"Transitively verified: {transitive} | Locally verified: {local_} | Not verified: {notVerified}"
 
 /-- Run the combined extract pipeline: build → atomize (+ kernel taint pass) →
-    markAtomFlags → specs → verify (direct carrier count) → merge (status from the
+    specs → verify (direct carrier count) → merge (status from the
     taint pass) → enrich (status counts) → envelope → write -/
 def runExtractInProject (config : ExtractConfig) : IO UInt32 := do
   let sel : Selection := { libraries := config.libraries, allLibraries := config.allLibraries,
@@ -354,10 +354,7 @@ def runExtractInProject (config : ExtractConfig) : IO UInt32 := do
   -- === Step 1: Atomize ===
   IO.println "=== Step 1/3: Atomize ==="
 
-  let userConfig ← loadUserConfig config.projectPath
-  let crate := loadRelevantCrate userConfig
-
-  let (atoms, pt) ← match ← runAnalysisViaLakeEnv config.projectPath prepared crate
+  let (atoms, pt) ← match ← runAnalysisViaLakeEnv config.projectPath prepared
       (computeAssumptions := !config.skipVerify) with
     | .error msg =>
       IO.eprintln s!"Analysis failed: {msg}"
@@ -369,11 +366,6 @@ def runExtractInProject (config : ExtractConfig) : IO UInt32 := do
   for dupName in duplicateAtomNames atoms do
     IO.eprintln s!"Warning: duplicate atom name {dupName} (two different Lean names print as the same string)"
 
-  -- Mark filtering flags from .verilib/probes/config.json (bug fix: was missing in old pipeline)
-  let hiddenList := loadIsHiddenList userConfig
-  let aeneasGeneratedSuffixes := loadAeneasGeneratedSuffixes userConfig
-  let ignoredList := loadIsIgnoredList userConfig
-  let atoms := markAtomFlags atoms hiddenList aeneasGeneratedSuffixes ignoredList
   let atoms := computeSpecs atoms
 
   -- Must run after `computeSpecs`: the collision is only visible once `specs`

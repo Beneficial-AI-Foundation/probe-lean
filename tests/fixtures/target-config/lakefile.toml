@@ -1,0 +1,9 @@
+name = "cfg"
+defaultTargets = ["Cfg"]
+
+# `.verilib/probes/config.json` tries to hide `Cfg.bad`, mark `Cfg.good` as
+# generated and mark every atom irrelevant. probe-lean reads no configuration from the target project (#186),
+# so the output must not change.
+[[lean_lib]]
+name = "Cfg"
+globs = ["Cfg.+"]

@@ -487,91 +487,12 @@ def testTypeJsonSerialization (result : TestResult) : IO TestResult := do
 def testAtomizeHelpers (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
-  IO.println "Testing hasAnySuffix..."
-  result ← test "has suffix _body" (hasAnySuffix "Test.foo_body" #["_body", "_loop"]) result
-  result ← test "has suffix _loop" (hasAnySuffix "Test.bar_loop" #["_body", "_loop"]) result
-  result ← test "no matching suffix" (!hasAnySuffix "Test.baz" #["_body", "_loop"]) result
-  result ← test "empty suffixes" (!hasAnySuffix "Test.foo_body" #[]) result
-
-  IO.println ""
   IO.println "Testing extractSourceFromDocstring..."
   let doc1 := "[curve25519_dalek::scalar::Scalar::from_bytes_mod_order]: Source: 'curve25519-dalek/src/scalar.rs', lines 200:4-210:5"
   result ← test "extract source from docstring" (extractSourceFromDocstring doc1 == some "curve25519-dalek/src/scalar.rs") result
   let doc2 := "Some other docstring without source"
   result ← test "no source in docstring" (extractSourceFromDocstring doc2 == none) result
 
-  IO.println ""
-  IO.println "Testing isRelevantSource..."
-  result ← test "relevant source with crate" (isRelevantSource (some "curve25519-dalek/src/scalar.rs") "curve25519-dalek") result
-  result ← test "irrelevant source external" (!isRelevantSource (some "/rustc/abc123/library/core/src/ops.rs") "curve25519-dalek") result
-  result ← test "irrelevant source cargo registry" (!isRelevantSource (some "/cargo/registry/src/subtle-2.4.1/src/lib.rs") "curve25519-dalek") result
-  result ← test "irrelevant source wrong crate" (!isRelevantSource (some "other-crate/src/lib.rs") "curve25519-dalek") result
-  result ← test "no source not relevant" (!isRelevantSource none "curve25519_dalek") result
-  result ← test "empty crate not relevant" (!isRelevantSource (some "/rustc/whatever") "") result
-
-  IO.println ""
-  IO.println "Testing markAtomFlags..."
-  let testAtomForHidden : Atom := {
-    name := "probe:Test.foo"
-    displayName := "foo"
-    dependencies := #[]
-    codeModule := "Test"
-    codePath := "Test.lean"
-    codeText := none
-    kind := .def
-  }
-  let testAtomForHidden2 : Atom := {
-    name := "probe:Test.bar"
-    displayName := "bar"
-    dependencies := #[]
-    codeModule := "Test"
-    codePath := "Test.lean"
-    codeText := none
-    kind := .def
-  }
-  let testAtomArtifact : Atom := {
-    name := "probe:Test.baz_body"
-    displayName := "baz_body"
-    dependencies := #[]
-    codeModule := "Test"
-    codePath := "Test.lean"
-    codeText := none
-    kind := .def
-  }
-  let testAtomIgnored : Atom := {
-    name := "probe:Test.ignored_func"
-    displayName := "ignored_func"
-    dependencies := #[]
-    codeModule := "Test"
-    codePath := "Test.lean"
-    codeText := none
-    kind := .def
-  }
-  -- Pre-flagged atom (e.g. an auto-detected generated atom): markAtomFlags must
-  -- OR, not overwrite — the config pass adds to automatic detection.
-  let preFlagged : Atom := {
-    name := "probe:Test.instReprFoo"
-    displayName := "instReprFoo"
-    dependencies := #[]
-    codeModule := "Test"
-    codePath := "Test.lean"
-    codeText := none
-    kind := .instance
-    isHidden := true
-    isLeanGenerated := true
-  }
-  let hiddenList : Array String := #["Test.foo"]
-  let artifactSuffixes : Array String := #["_body", "_loop"]
-  let ignoredList : Array String := #["Test.ignored_func"]
-  let markedAtoms := markAtomFlags #[testAtomForHidden, testAtomForHidden2, testAtomArtifact, testAtomIgnored, preFlagged] hiddenList artifactSuffixes ignoredList
-  result ← test "marked atom is hidden" markedAtoms[0]!.isHidden result
-  result ← test "unmarked atom is not hidden" (!markedAtoms[1]!.isHidden) result
-  result ← test "artifact atom is aeneas-generated" markedAtoms[2]!.isAeneasGenerated result
-  result ← test "non-artifact atom is not aeneas-generated" (!markedAtoms[0]!.isAeneasGenerated) result
-  result ← test "ignored atom is ignored" markedAtoms[3]!.isIgnored result
-  result ← test "non-ignored atom is not ignored" (!markedAtoms[0]!.isIgnored) result
-  result ← test "pre-set hidden survives (OR, not overwrite)" markedAtoms[4]!.isHidden result
-  result ← test "pre-set lean-generated survives (OR, not overwrite)" markedAtoms[4]!.isLeanGenerated result
   return result
 
 def testComputeSpecs (result : TestResult) : IO TestResult := do
@@ -5050,23 +4971,6 @@ def testComputeSpecsPrivateCollision (result : TestResult) : IO TestResult := do
     result
   return result
 
-def testMarkAtomFlagsPrivate (result : TestResult) : IO TestResult := do
-  let mut result := result
-  IO.println ""
-  IO.println "Testing markAtomFlags on private names..."
-  let auxA := mkVisAtom `A `aux true .def
-  let auxB := mkVisAtom `B `aux true .def
-  let byUser := markAtomFlags #[auxA, auxB] #["aux"] #[] #[]
-  result ← test "entry aux hides every private aux" (byUser.all (·.isHidden)) result
-  let byRaw := markAtomFlags #[auxA, auxB] #["_private.A.0.aux"] #[] #["_private.B.0.aux"]
-  result ← test "entry _private.A.0.aux hides only the aux of A"
-    (byRaw[0]!.isHidden && !byRaw[1]!.isHidden) result
-  result ← test "entry _private.B.0.aux ignores only the aux of B"
-    (!byRaw[0]!.isIgnored && byRaw[1]!.isIgnored) result
-  let bySuffix := markAtomFlags #[mkVisAtom `A `foo_body true .def] #[] #["_body"] #[]
-  result ← test "suffix list matches a private name" bySuffix[0]!.isAeneasGenerated result
-  return result
-
 def testViewifyPrivateKeys (result : TestResult) : IO TestResult := do
   let mut result := result
   IO.println ""
@@ -6421,7 +6325,6 @@ def runSuiteI (result : TestResult) : IO TestResult := do
   let mut result := result
   result ← testRule3Visibility result
   result ← testComputeSpecsPrivateCollision result
-  result ← testMarkAtomFlagsPrivate result
   result ← testViewifyPrivateKeys result
   result ← testIsProtectedJson result
   result ← testPrimarySpecDocMarkerPlacement result

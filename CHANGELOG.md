@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-11
+
+### Changed
+
+- `extract` reads no configuration from the target project (#186). Up to 0.25.0 it read `.verilib/probes/config.json`, whose keys `is-hidden`, `is-ignored`, `extraction-artifact-suffixes` and `relevant-crate` set the atom flags `is-hidden`, `is-ignored`, `is-aeneas-generated` and `is-relevant`. The target project is the code under audit, so its author could list an `unverified` theorem in `is-hidden`, and `viewify` and the web loader then dropped it. Now `is-hidden` and `is-aeneas-generated` come from automatic detection only, `is-ignored` is always `false` and `is-relevant` is always `true`. The four fields keep their names and types. probe-lean ignores the file and prints nothing about it. A project that used these keys no longer gets their effect.
+
 ### Fixed
 
 - The matcher and proof rule of `isInternalName` matches whole name components, not substrings. It matches a component only if the component is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Components that start with `_`, such as `_proof_1`, are still internal through the other rules. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. This rule no longer drops these names. A name that another rule of `isInternalName` matches, for example the suffix `.mk`, is still dropped. The copies of `isInternalName` in `tools/audit/Audit.lean`, `Audit2.lean`, `Audit4.lean`, `Audit5.lean` and `Audit6.lean` use the same rule.
