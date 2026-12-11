@@ -285,6 +285,20 @@ jobs:
             status=$?; cat extract.stderr >&2; exit "$status"; }
           python3 check.py
 
+      # A target project with its own `.verilib/probes/config.json` (#186): the
+      # file tries to hide a `sorry` theorem, and probe-lean must not read it.
+      - name: End-to-end target config check
+        run: |
+          diff lean-toolchain tests/fixtures/target-config/lean-toolchain \
+            || { echo "::error::tests/fixtures/target-config/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          work=$(mktemp -d)
+          cp -r tests/fixtures/target-config "$work/p"
+          rm -rf "$work/p/.lake"
+          cd "$work/p"
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . -o out.json 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          python3 check.py
+
       # Lake's artifact cache: a cache hit without a restore keeps the .olean files
       # out of .lake/build, and extract must fail with the missing .olean error.
       - name: End-to-end artifact cache check
@@ -348,6 +362,7 @@ jobs:
           cp lean-toolchain tests/fixtures/private-collision/lean-toolchain
           cp lean-toolchain tests/fixtures/stale/lean-toolchain
           cp lean-toolchain tests/fixtures/lakefile-lean/lean-toolchain
+          cp lean-toolchain tests/fixtures/target-config/lean-toolchain
           # Clear any stale build dir but KEEP lake-manifest.json — lean-action's
           # build precondition needs it; the Cli rev is rewritten below.
           rm -rf .lake
@@ -587,6 +602,20 @@ jobs:
             || { echo "::error::tests/fixtures/lakefile-lean/lean-toolchain must match the root lean-toolchain"; exit 1; }
           work=$(mktemp -d)
           cp -r tests/fixtures/lakefile-lean "$work/p"
+          rm -rf "$work/p/.lake"
+          cd "$work/p"
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . -o out.json 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          python3 check.py
+
+      # A target project with its own `.verilib/probes/config.json` (#186): the
+      # file tries to hide a `sorry` theorem, and probe-lean must not read it.
+      - name: End-to-end target config check
+        run: |
+          diff lean-toolchain tests/fixtures/target-config/lean-toolchain \
+            || { echo "::error::tests/fixtures/target-config/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          work=$(mktemp -d)
+          cp -r tests/fixtures/target-config "$work/p"
           rm -rf "$work/p/.lake"
           cd "$work/p"
           "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . -o out.json 2>extract.stderr || {
