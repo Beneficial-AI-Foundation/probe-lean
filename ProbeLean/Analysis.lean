@@ -1674,10 +1674,14 @@ def FoldWalk.ofEnv (env : Environment) (isProjectMember : Name → Bool)
   { children := constChildrenEmitted env
     classify := fun n => classifyFoldCandidate env isProjectMember n isEmitted
     -- The fold calls `memberTargets` only for a constant that `classify` made
-    -- `.ignored`: not emitted and not folded. An external constant cannot name an
-    -- emitted atom, so `generatedKind` need not run again (it can scan the module
-    -- list for a private name).
-    memberTargets := fun n => equationStatementNames env n (isMember := true) }
+    -- `.ignored`. That includes a hand-written declaration outside the project
+    -- filter, for example in a module that `--module` did not select, so
+    -- `generatedKind` must run again. It runs only for a name shaped like an
+    -- equation, because it can scan the module list for a private name.
+    memberTargets := fun n =>
+      if isEqnLikeName n && generatedKind env n == some .member then
+        equationStatementNames env n (isMember := true)
+      else #[] }
 
 /-- Project-emitted constants reachable from `n` through foldable nodes only.
 
