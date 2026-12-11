@@ -113,7 +113,7 @@ def checkPrecondition (fs : Failures) : IO (Bool × Bool) := do
   | some ci => check fs "vouched carries a sorry" (usesSorry ci)
   match env.find? `externalOp with
   | none => check fs "externalOp exists" false
-  | some ci => check fs "externalOp carries a sorry" (usesSorry ci)
+  | some ci => check fs "externalOp carries no sorry (issue #182)" (!usesSorry ci)
   -- The one-line structure: its derived instance and its projection share its range
   -- (the head line names only `Tagged`), and the instance reaches the sorried
   -- `Repr Payload` — the shape in which a range-sharer used to be a trusted leaf.

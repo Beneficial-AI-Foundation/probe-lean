@@ -257,6 +257,23 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/audit/check-graph.py" --fail-on-divergence .verilib/probes/lean_*.json
           python3 "$GITHUB_WORKSPACE/tools/audit/check-status-consistency.py" .verilib/probes/lean_*.json check-axioms.out
 
+      # Models of `*External` modules with a `sorry` body (#182): rule 3 labels them,
+      # but the walks follow their bodies, so each model and its callers are tainted.
+      - name: End-to-end External-model body check
+        run: |
+          diff lean-toolchain tests/fixtures/external-body/lean-toolchain \
+            || { echo "::error::tests/fixtures/external-body/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          cd tests/fixtures/external-body
+          rm -f .verilib/probes/lean_*.json
+          lake build
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          cat extract.stderr >&2
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . | tee check-axioms.out
+          python3 check.py
+          python3 "$GITHUB_WORKSPACE/tools/audit/check-graph.py" --fail-on-divergence .verilib/probes/lean_*.json
+          python3 "$GITHUB_WORKSPACE/tools/audit/check-status-consistency.py" .verilib/probes/lean_*.json check-axioms.out
+
       # Stale build outputs (#152): probe-lean builds the targets on every run and
       # imports only the closure of the target modules, every project module of
       # which a lean_lib must own. check.sh changes a copy of the fixture step by
@@ -346,6 +363,7 @@ jobs:
           cp lean-toolchain tests/fixtures/orphan/lean-toolchain
           cp lean-toolchain tests/fixtures/step-spec/lean-toolchain
           cp lean-toolchain tests/fixtures/private-collision/lean-toolchain
+          cp lean-toolchain tests/fixtures/external-body/lean-toolchain
           cp lean-toolchain tests/fixtures/stale/lean-toolchain
           cp lean-toolchain tests/fixtures/lakefile-lean/lean-toolchain
           # Clear any stale build dir but KEEP lake-manifest.json — lean-action's
@@ -555,6 +573,23 @@ jobs:
           diff lean-toolchain tests/fixtures/private-collision/lean-toolchain \
             || { echo "::error::tests/fixtures/private-collision/lean-toolchain must match the root lean-toolchain"; exit 1; }
           cd tests/fixtures/private-collision
+          rm -f .verilib/probes/lean_*.json
+          lake build
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          cat extract.stderr >&2
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . | tee check-axioms.out
+          python3 check.py
+          python3 "$GITHUB_WORKSPACE/tools/audit/check-graph.py" --fail-on-divergence .verilib/probes/lean_*.json
+          python3 "$GITHUB_WORKSPACE/tools/audit/check-status-consistency.py" .verilib/probes/lean_*.json check-axioms.out
+
+      # Models of `*External` modules with a `sorry` body (#182): rule 3 labels them,
+      # but the walks follow their bodies, so each model and its callers are tainted.
+      - name: End-to-end External-model body check
+        run: |
+          diff lean-toolchain tests/fixtures/external-body/lean-toolchain \
+            || { echo "::error::tests/fixtures/external-body/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          cd tests/fixtures/external-body
           rm -f .verilib/probes/lean_*.json
           lake build
           "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . 2>extract.stderr || {

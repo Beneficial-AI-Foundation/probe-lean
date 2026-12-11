@@ -28,12 +28,13 @@ modules that `--library` does not emit, and constants that are never atoms: auxi
   everything `lake-manifest.json` lists, including a second Lake package that holds the project's
   own code. Move such code into the main package to have it analysed. Both commands name the
   boundary once per run on stderr.
-- The proof of each member of the trusted base T inside the project, see
-  [The trusted base T in full](#the-trusted-base-t-in-full). The walk still follows the statement
-  of a member of T.
+- The proof of each member of the trusted base T inside the project that rule 1 or rule 2
+  trusts, see [The trusted base T in full](#the-trusted-base-t-in-full). The walk still follows
+  the statement of such a member. Rule 3 excuses nothing: the walk follows the type and the value
+  of a rule-3 model, as for an untrusted constant.
 
-Trust excuses a declaration's proof, not its statement. For a trusted declaration the walk follows
-the constants of its type and not those of its value. For a trusted inductive type or structure, the
+Trust by rule 1 or 2 excuses a declaration's proof, not its statement. For such a declaration the
+walk follows the constants of its type and not those of its value. For a trusted inductive type or structure, the
 statement also includes its constructors, because their types hold the field types. A `sorry` in its
 proof, or below it, does not taint its callers. A project `sorry` behind its statement does. In the example below, `t` reads
 `"verified"` with `"status-origin": "kernel-taint"`, and so do `a` and `c`:
@@ -48,7 +49,9 @@ theorem t : True := c a
 A trusted declaration whose statement rests on a project `sorry` loses its trust. If its statement
 names `sorryAx` itself, it reads `"unverified"`. Otherwise it reads `"verified"` with
 `"status-origin": "kernel-taint"`. In both cases it has no `trusted-reason`. It stays in T by the
-rules, and the `check-axioms` T listing marks it `[statement tainted]`.
+rules, and the `check-axioms` T listing marks it `[statement tainted]`. A rule-3 model whose type
+or value reaches a project `sorry` also loses its trust in the same way. The T listing marks it
+`[tainted]`, because the walk followed its value as well.
 
 The edges are every constant that a declaration's type and value name, including the structure
 behind a projection node (`x.1`). The walk collects that structure itself on every toolchain.
@@ -269,14 +272,31 @@ contain it, `extract` prints `Divergence(tag): …`. In the opposite case it pri
 Kernel theorems (a `theorem` or a Prop-valued projection, which reads `kind: "projection"`) and
 any declaration whose type is a proposition (`def admitted : False := sorry`) get their normal
 status in a `*External` module. Every other declaration there is trusted as a model,
-whatever its type. This includes a Prop-valued `def p : Prop`, and also `def e : Empty := sorry`
-or a subtype that carries a sorried proof field. No inhabitedness test is made.
+whatever its type. This includes a Prop-valued `def p : Prop`. No inhabitedness test is made.
+
+Rule 3 is a label, not an excuse (issue #182, version 0.27.0). The walk follows the type and the
+value of a model, as for an untrusted constant. A model has no reason to hold a `sorry`. If its type
+or value reaches a project `sorry`, the model loses its trust like any tainted member of T: it reads
+`"unverified"` if it names `sorryAx` itself, otherwise `"verified"` with `"status-origin":
+"kernel-taint"`. Every constant whose walk edges reach the model is tainted too. So
+`def e : Empty := sorry`, `def anything (α : Sort u) : α := sorry` and a subtype that carries a
+sorried proof field are tainted, whatever the proof test says about their type. A model with a
+clean body reads `"trusted"` with `"trusted-reason": "external"`. A model that uses an
+`@[externally_verified]` lemma with a `sorry` proof and a clean statement stays clean, because rule
+2 excuses that proof. Up to 0.26.0 the walk followed only the statement of a model, and a `sorry`
+in its body was invisible to its callers.
+
+The proof test is `Meta.isProp` on the type, at default transparency. It misses a proof whose type
+is a proposition only at some universe level (`(α : Sort u) → α`) or behind an irreducible alias of
+`Prop`. Such a declaration then reads `"trusted"` instead of its normal status. That does not hide
+a `sorry`, because the walk follows its value. A stricter test would also catch the generated
+eliminators of models (`rec`, `casesOn`, `match_N` with a `Sort u` motive) and take them out of T.
 
 The `check-axioms` listing of T (`N trusted constant(s) (T):`, one
 `<name> [<reason>] <module>[ : <type>]` line each) shows the statement for rule-3 entries. A
-reviewer checks rule-3 models there. A member of T whose statement rests on a project `sorry` has
-the suffix ` [statement tainted]`. It is also in the tainted list above T, and its atom does not
-read `"trusted"`.
+reviewer checks rule-3 models there. A member of T that the walk finds tainted has a suffix:
+` [statement tainted]` for rules 1 and 2, ` [tainted]` for rule 3. It is also in the tainted list
+above T, and its atom does not read `"trusted"`.
 
 ## Assumption sets
 
@@ -296,8 +316,8 @@ matching rule applies:
 | in S and outside P (see [Notation](#notation)) | `{}` |
 | any other axiom, in a project or a dependency | `{c}` ∪ `As` of the constants of its type |
 | outside P | the union of `As` over the constants of its type and value (and constructors, for an inductive). Trust rules do not apply outside P. |
-| in T, not an axiom | see below |
-| any other constant of P | the union of `As` over its walk edges |
+| in T by rule 1 or 2, not an axiom | see below |
+| any other constant of P, a rule-3 model included | the union of `As` over its walk edges |
 
 Lean's importer keeps one version of a name that several modules declare with the same
 statement. The set walk does not rely on that version alone:
@@ -314,8 +334,8 @@ Without this, two dependency modules that swap an axiom and a theorem hide both 
 project theorem that uses `a` then reads `"transitively-verified"`, and its set holds `a` and
 `b`. The status walk does not search dependency packages, so the status stays as it is.
 
-Trust excuses only `sorry`. For a member `c` of T whose version in the environment is not an
-axiom:
+Trust excuses only `sorry`, and only for a member of T trusted by rule 1 or 2. For such a member
+`c` whose version in the environment is not an axiom:
 
 ```
 As(c) = own(c) ∪ As(stmt(c)) ∪ As(outside(c)) ∪ (As(proof(c)) \ {sorryAx}) ∪ ({c} if sorryAx ∈ As(proof(c)))

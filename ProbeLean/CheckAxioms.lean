@@ -38,8 +38,8 @@ def externalStatements (env : Environment) (names : Array Name) : IO (Std.HashMa
 /-- Print the report for a computed pass. `emitted` is the set of constants
     `extract` publishes as atoms (the selected, source-visible declarations). The
     tainted list comes first, then T: every trusted constant with its
-    `trusted-reason` and module, and the statement of each rule-3 entry. A member of T
-    whose statement is tainted is in both lists. The assumption section comes last
+    `trusted-reason` and module, and the statement of each rule-3 entry. A tainted member
+    of T is in both lists (`formatTrustedLine`). The assumption section comes last
     (`assumptionReportLines`). The
     soundness claim ("clean modulo T") rests on exactly those constants, and
     `extract` shows only the ones that are atoms. -/

@@ -87,13 +87,18 @@ EXPECTED = {
     "stmtIndirect": ("verified", "kernel-taint", ["sorryAx", "stmtIndirect"]),
     "Box": ("verified", "kernel-taint", ["sorryAx"]),
     "mkA": ("verified", "kernel-taint", ["sorryAx"]),
-    "ext_add": ("trusted", None, ["ext_add"]),
-    "add_spec": ("trusted", None, ["add_spec", "ext_add"]),
-    "mul": ("trusted", None, ["ext_add"]),
-    "mul_spec": ("trusted", None, ["add_spec", "ext_add"]),
-    "caller_spec": ("transitively-verified", None, ["add_spec", "ext_add"]),
+    # Rule 3 excuses nothing (issue #182): both walks follow a model's type and value.
+    # A model with a `sorry` body is a direct carrier, and every constant whose walk
+    # edges reach it is tainted. A model's name never enters a set.
+    "ext_add": ("unverified", None, ["sorryAx"]),
+    # Rule 2: the statement names the tainted `ext_add`, and the proof's own `sorry`
+    # adds the lemma's name.
+    "add_spec": ("verified", "kernel-taint", ["add_spec", "sorryAx"]),
+    "mul": ("verified", "kernel-taint", ["sorryAx"]),
+    "mul_spec": ("verified", "kernel-taint", ["add_spec", "mul_spec", "sorryAx"]),
+    "caller_spec": ("verified", "kernel-taint", ["add_spec", "mul_spec", "sorryAx"]),
     "ext_id": ("trusted", None, []),
-    "extOpaque": ("trusted", None, ["extOpaque"]),
+    "extOpaque": ("unverified", None, ["sorryAx"]),
     "BadBox": ("verified", "kernel-taint", ["sorryAx"]),
     "EvenE": ("trusted", None, ["T"]),
     "OddE": ("trusted", None, ["T"]),
@@ -128,32 +133,29 @@ EXPECTED = {
     "useDd2B": ("transitively-verified", None, ["sorryAx"]),
 }
 
-# The expected values below were taken on Lean 4.28.0-rc1 (`NEW_NATIVE` false),
-# Lean 4.33.0 and Lean 4.35.0 (`NEW_NATIVE` true). Lean generates other constants on
-# other versions, so after a toolchain bump compare these values first.
+# The expected values below were taken on Lean 4.28.0-rc1 (`NEW_NATIVE` false) and
+# Lean 4.35.0 (`NEW_NATIVE` true), the root toolchain and the `test-newest` Lean of
+# CI, with probe-lean 0.27.0. Lean generates other constants on other versions, so
+# after a toolchain bump compare these values first.
 #
 # The check-axioms section: (name, category, count), sorted by name. The counts
 # include project constants that are not atoms: the constructor `Box.a`, the
-# generated constants of the inductives (up to Lean 4.34, `BadBox.casesOn` names the
-# trusted recursor `BadBox.rec`), and the auxiliary constants of the compiled-code proofs.
+# generated constants of the inductives, and the auxiliary constants of the
+# compiled-code proofs. No rule-3 name is in the section: the set walk treats a model
+# like an untrusted constant (issue #182).
 COMMON = [
-    # From Lean 4.35 on, the generated `BadBox.recOn` refers to `BadBox.casesOn`, not
-    # to `BadBox.rec`, so `BadBox.casesOn` is in one more set.
-    ("BadBox.casesOn", "trusted (external)", 2 if lean_minor() >= 35 else 1),
-    ("BadBox.recOn", "trusted (external)", 1),
     ("T", "universe-typed", 44),
     ("add_spec", "trusted (externally_verified)", 3),
     ("bad", "project axiom", 3),
     ("d", "dependency axiom", 1),
-    ("extOpaque", "trusted (external)", 1),
-    ("ext_add", "trusted (external)", 5),
     ("h1", "project axiom", 2),
     ("h2", "project axiom", 2),
     ("h3", "project axiom", 2),
+    ("mul_spec", "trusted (externally_verified)", 2),
     ("n", "project axiom", 3),
     ("sa", "dependency axiom", 2),
     ("sb", "dependency axiom", 2),
-    ("sorryAx", "sorry", 43),
+    ("sorryAx", "sorry", 49),
     ("stmtIndirect", "trusted (externally_verified)", 1),
     ("stmtSorry", "trusted (externally_verified)", 1),
     ("vouched", "trusted (externally_verified)", 2),

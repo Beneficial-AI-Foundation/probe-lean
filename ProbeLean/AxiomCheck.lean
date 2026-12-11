@@ -269,7 +269,9 @@ structure TaintResult where
     recognises it because the target test precedes the blocked test.
 
     A trusted root (`trusted`) has its statement as its only out-edges
-    (`statementChildren`). The trusted-base decision excuses its proof but not its
+    (`statementChildren`). The caller passes only the members of T whose trust
+    excuses a proof (`Taint.excusingTrust`). A rule-3 model is walked like an untrusted
+    constant. The trusted-base decision excuses its proof but not its
     statement, so a `sorry` behind the statement still taints it and its callers.
 
     `childrenOverride` replaces the environment's out-edges for the untrusted names
@@ -561,6 +563,8 @@ def nodeKind (f : NodeFacts) : AssumptionNodeKind :=
 structure SetWalkContext where
   env : Environment
   isProject : Name → Bool
+  /-- The members of T whose trust excuses a proof (`Taint.excusingTrust`). A rule-3
+      model is not one of them and gets an ordinary project node. -/
   trusted : Name → Bool
   /-- `TaintResult.childrenOf`: the walk edges of an untrusted project name and the
       statement edges of a trusted one. -/

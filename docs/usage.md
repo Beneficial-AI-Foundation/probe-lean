@@ -122,7 +122,7 @@ Lean accepts two modules that restate a theorem with the same name and statement
 
 #### Verification status
 
-A kernel walk over every constant of every project module that the import loads (the set P) decides `verification-status`. The walk does not use the build log or the emitted dependency graph. It stops at the project boundary. For a member of the trusted base (axioms, the `externally_verified` tag set, and non-proofs in `*External` modules), it follows the statement and not the proof. A `sorry` in the proof of a trusted declaration does not taint its callers. A `sorry` behind its statement does. The walk prints its totals:
+A kernel walk over every constant of every project module that the import loads (the set P) decides `verification-status`. The walk does not use the build log or the emitted dependency graph. It stops at the project boundary. For a member of the trusted base trusted by rule 1 or 2 (axioms and the `externally_verified` tag set), it follows the statement and not the proof. A `sorry` in the proof of such a declaration does not taint its callers. A `sorry` behind its statement does. For a non-proof in a `*External` module (rule 3), it follows the type and the value, as for an untrusted constant: rule 3 only labels a clean model `trusted`. The walk prints its totals:
 
 ```
 Project constants: 11293 in 231 module(s) | trusted: 149 | direct sorry carriers: 3 | tainted: 112
@@ -192,16 +192,14 @@ externally_verified tag set: 7 name(s) from externallyVerifiedAttr
   ...
 ```
 
-`[direct]` means the constant's own type or value names `sorryAx`. For a trusted constant only its type counts. `[not emitted]` means the constant is not an atom. The listed atoms are exactly those that `extract` marks `"verified"` or `"unverified"`. No `"transitively-verified"` atom appears here.
+`[direct]` means the constant's own type or value names `sorryAx`. For a constant trusted by rule 1 or 2 only its type counts. `[not emitted]` means the constant is not an atom. The listed atoms are exactly those that `extract` marks `"verified"` or `"unverified"`. No `"transitively-verified"` atom appears here.
 
-The trusted base T (see [Notation](verification-status.md#notation)) follows as `<name> [<trusted-reason>] <module>`. A rule-3 (`external`) model also shows its statement. ` [statement tainted]` marks a member of T whose statement rests on a project `sorry`: it is also in the tainted list, and its atom does not read `"trusted"`. Use this list to review what the "clean modulo T" claim rests on. `extract` shows only the trusted constants that are atoms. Both commands also print a `Note(axiom): ...` line for generated project axioms, such as those from `native_decide`. [verification-status.md](verification-status.md), section "Kernel dependencies, not executable bodies", explains why they stay trusted.
+The trusted base T (see [Notation](verification-status.md#notation)) follows as `<name> [<trusted-reason>] <module>`. A rule-3 (`external`) model also shows its statement. ` [statement tainted]` marks a member of T trusted by rule 1 or 2 whose statement rests on a project `sorry`. ` [tainted]` marks a rule-3 model whose type or value rests on one. Both are also in the tainted list, and their atoms do not read `"trusted"`. Use this list to review what the "clean modulo T" claim rests on. `extract` shows only the trusted constants that are atoms. Both commands also print a `Note(axiom): ...` line for generated project axioms, such as those from `native_decide`. [verification-status.md](verification-status.md), section "Kernel dependencies, not executable bodies", explains why they stay trusted.
 
-The report ends with the names in the assumption sets of P (see [Notation](verification-status.md#notation)), one line each, sorted by name. Each line gives the category and the number of constants of P (atoms or not) whose set holds the name. The last line counts the names per category, every category in this order, zeros included. On `tests/fixtures/assumptions` with Lean 4.33:
+The report ends with the names in the assumption sets of P (see [Notation](verification-status.md#notation)), one line each, sorted by name. Each line gives the category and the number of constants of P (atoms or not) whose set holds the name. The last line counts the names per category, every category in this order, zeros included. On `tests/fixtures/assumptions` with Lean 4.35:
 
 ```
-21 assumption name(s) in the sets of project constants:
-  BadBox.casesOn [trusted (external)] 1
-  BadBox.recOn [trusted (external)] 1
+18 assumption name(s) in the sets of project constants:
   T [universe-typed] 44
   add_spec [trusted (externally_verified)] 3
   bad [project axiom] 3
@@ -209,10 +207,12 @@ The report ends with the names in the assumption sets of P (see [Notation](verif
   d [dependency axiom] 1
   dn._native.decide.ax_1_1 [native_decide] 2
   ...
-  sorryAx [sorry] 43
+  sorryAx [sorry] 49
   ...
-Assumptions by category: sorry 1 | bv_decide 1 | native_decide 2 | universe-typed 1 | project axiom 5 | dependency axiom 3 | trusted 8
+Assumptions by category: sorry 1 | bv_decide 1 | native_decide 2 | universe-typed 1 | project axiom 5 | dependency axiom 3 | trusted 5
 ```
+
+A rule-3 model never appears in this list. The set walk treats it like an untrusted constant, so its sets hold what its type and value reach.
 
 The first matching category applies:
 
@@ -223,7 +223,7 @@ The first matching category applies:
 | `native_decide` | An axiom whose name ends in `_native.<tactic>.ax_<n>` (optionally followed by more `_<n>` parts), for any tactic, so `decide +native` too. Also `Lean.ofReduceBool`, `Lean.ofReduceNat` and `Lean.trustCompiler`, which compiled code rests on before Lean 4.31. |
 | `universe-typed` | An axiom whose type, after its `∀` binders, is a `Sort`, such as `axiom T : Type`. |
 | `project axiom`, `dependency axiom` | Any other axiom, or a name with an axiom version in any imported module, by membership in P. |
-| `trusted (<reason>)` | A member of T that is not an axiom, with its `trusted-reason`. The summary line counts it under `trusted`. |
+| `trusted (<reason>)` | A member of T trusted by rule 1 or 2 that is not an axiom, with its `trusted-reason`. The summary line counts it under `trusted`. |
 
 The status walk is memoized and stops at the project boundary and at the proofs of the trusted base. It takes about a second on a 230-module project that depends on Mathlib. The assumption-set walk also enters dependency packages. It added 4 to 6 s (11 to 15%) to a 34 to 42 s `extract` of PrimeNumberTheoremAnd, and about 2.5 s (25 to 30%) to a 9 s `extract` of curve25519-dalek-lean-verify. `-m` and `-l` do not make either walk smaller.
 

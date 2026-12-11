@@ -3,8 +3,9 @@
   without a proof.
 
   Soundness in probe-lean means: no `sorry` inside the project is reachable from a
-  declaration except through the *proof* of a trusted declaration (trust excuses
-  the proof, not the statement). Lean itself and every
+  declaration except through the *proof* of a declaration trusted by rule 1 or 2
+  (trust excuses the proof, not the statement). Rule 3 excuses nothing
+  (`excusesProof`). Lean itself and every
   dependency package (Aeneas, Mathlib, …) are trusted wholesale. The kernel walk in
   `AxiomCheck.projectTaint` never expands a non-project constant, except a name a
   project module declares that the environment attributes to a dependency (a
@@ -62,7 +63,8 @@ def isCompanionName : Name → Bool
        Those were exactly the false-trust paths of the source scan. The source scan
        no longer feeds trust.
     3. a non-proof in a `*External` module: Aeneas's trust-base convention for
-       hand-written models of external functions and types. `isProof` is true for every
+       hand-written models of external functions and types. The trust is a label only:
+       the walks follow the model's body too (`excusesProof`). `isProof` is true for every
        kernel theorem (a `theorem` or a Prop-valued projection) and for any other
        declaration whose type is a proposition (`def admitted : False := sorry`, an
        `opaque` of Prop type). Those carry proofs and get their normal status.
@@ -75,5 +77,13 @@ def trustedReason (kind : DeclKind) (externallyVerified : Bool) (moduleName : Na
   else if externallyVerified then some "externally_verified"
   else if isExternalModule moduleName && !isProof then some "external"
   else none
+
+/-- Whether trust for `reason` excuses the proof of a member of T. Rules 1 and 2 do: the
+    walks follow only the statement of such a constant (`AxiomCheck.statementChildren`).
+    Rule 3 does not (issue #182). A hand-written model has no reason to hold a `sorry`, so
+    both walks follow its type and value like those of an untrusted constant, and a `sorry`
+    in its body taints it and its callers. Rule 3 then only labels a clean model:
+    `trusted-reason: "external"`. -/
+def excusesProof (reason : String) : Bool := reason != "external"
 
 end ProbeLean
