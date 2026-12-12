@@ -41,8 +41,9 @@ def externalStatements (env : Environment) (names : Array Name) : IO (Std.HashMa
     `trusted-reason` and module, and the statement of each rule-3 entry. A tainted member
     of T is in both lists (`formatTrustedLine`). The assumption section comes last
     (`assumptionReportLines`). The
-    soundness claim ("clean modulo T") rests on exactly those constants, and
-    `extract` shows only the ones that are atoms. -/
+    soundness claim ("clean modulo T") rests on the entries of T by rule 1 or 2. The
+    walk follows the type and value of a rule-3 entry like those of any other constant.
+    `extract` shows only the entries of T that are atoms. -/
 def printTaintReport (env : Environment) (pt : ProjectTaint) (emitted : Std.HashSet Name)
     : IO Unit := do
   IO.println (formatTaintSummary pt)

@@ -6435,7 +6435,9 @@ def runSuiteI (result : TestResult) : IO TestResult := do
 --
 -- Rule 3 still labels a clean model, but both walks follow its type and
 -- value (`excusesProof`, `Taint.excusingTrust`). The test builds the trust map by
--- hand, with the reasons that `trustedReason` would give these declarations.
+-- hand. The declarations are in `Tests.Main` and carry no tag, so `trustedReason`
+-- gives them no reason. The map gives the reasons they would get in a `*External`
+-- module, with `vouched` tagged `@[externally_verified]`.
 -- ============================================================
 
 namespace R3Env
