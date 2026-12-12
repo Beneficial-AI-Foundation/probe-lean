@@ -170,9 +170,9 @@ probe-lean check-axioms <PROJECT_PATH> [OPTIONS]
 Output on `tests/fixtures/aux-fold` (shortened, the full report has one line per listed constant):
 
 ```
-Project constants: 214 in 9 module(s) | trusted: 26 | direct sorry carriers: 16 | tainted: 31
+Project constants: 352 in 12 module(s) | trusted: 26 | direct sorry carriers: 18 | tainted: 45
 externally_verified tag set: 7 name(s) from externallyVerifiedAttr
-31 constant(s) rest on an unexcused project sorry:
+45 constant(s) rest on an unexcused project sorry:
   admittedFact [direct]
   extThm [direct]
   instReprTagged

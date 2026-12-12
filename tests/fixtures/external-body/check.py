@@ -8,7 +8,8 @@ Run from this directory, after
     probe-lean check-axioms . > check-axioms.out
     python3 check.py
 
-Rule 3 puts every non-proof of a `*External` module in T as a model (reason
+Rule 3 puts every non-proof of a `*External` module that rules 1 and 2 do not trust in T
+as a model (reason
 `external`), but the walks follow its type and value. A clean model reads `trusted`
 with `trusted-reason: "external"`. A tainted model has no `trusted-reason`, and only
 its T line in `check-axioms` shows `[external]`. Cases H (`Ext.CheatExternal`),

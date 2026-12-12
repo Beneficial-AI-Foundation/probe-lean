@@ -46,7 +46,7 @@ axiom c : p → True
 theorem t : True := c a
 ```
 
-A trusted declaration whose statement rests on a project `sorry` loses its trust. If its statement
+A declaration trusted by rule 1 or 2 whose statement rests on a project `sorry` loses its trust. If its statement
 names `sorryAx` itself, it reads `"unverified"`. Otherwise it reads `"verified"` with
 `"status-origin": "kernel-taint"`. In both cases it has no `trusted-reason`. It stays in T by the
 rules, and the `check-axioms` T listing marks it `[statement tainted]`. A rule-3 model whose type
@@ -271,8 +271,8 @@ contain it, `extract` prints `Divergence(tag): …`. In the opposite case it pri
 
 Kernel theorems (a `theorem` or a Prop-valued projection, which reads `kind: "projection"`) and
 any declaration whose type is a proposition (`def admitted : False := sorry`) get their normal
-status in a `*External` module. Every other declaration there is trusted as a model,
-whatever its type. This includes a Prop-valued `def p : Prop`. No inhabitedness test is made.
+status in a `*External` module. Every other declaration there that rules 1 and 2 do not trust
+is trusted as a model, whatever its type. This includes a Prop-valued `def p : Prop`. No inhabitedness test is made.
 
 Rule 3 is a label, not an excuse (issue #182, version 0.27.0). The walk follows the type and the
 value of a model, as for an untrusted constant. A model has no reason to hold a `sorry`. If its type
@@ -372,7 +372,9 @@ own set.
 
 `sorryAx` is in the set of every atom that reads `"unverified"`, or `"verified"` with
 `"status-origin": "kernel-taint"`. Both walks use the same project test, trust set and edges, and
-a tainted path keeps `sorryAx` at each trusted node because it uses a statement edge there. The
+a tainted path keeps `sorryAx` at each node trusted by rule 1 or 2 because it uses a statement
+edge there. At a rule-3 model it may use a value edge, and the set walk keeps `sorryAx` there
+too, because it treats the model like an untrusted constant. The
 converse does not hold. A `sorry` in a dependency package puts `sorryAx` in the set of a
 `"transitively-verified"` atom.
 

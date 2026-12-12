@@ -1,7 +1,7 @@
 import Asm.Basic
 
-/-! A `*External` module: rule 3 trusts every non-proof as a model, but the walks
-follow a model's type and value (issue #182). A model's name never enters a set. -/
+/-! A `*External` module: rule 3 trusts every non-proof that rules 1 and 2 do not trust as
+a model, but the walks follow its type and value (#182). Its name never enters a set. -/
 
 /-- A hand-written model with `sorry`: `unverified`, `["sorryAx"]`. -/
 def ext_add (a b : Nat) : Nat := sorry
