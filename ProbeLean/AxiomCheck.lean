@@ -250,12 +250,13 @@ def statementChildren (env : Environment) (c : Name) : Array Name :=
 /-- Result of the project-boundary taint walk. -/
 structure TaintResult where
   /-- Project constants that are **not clean modulo T**: `sorryAx` is reachable from
-      them over the walk's edges. A trusted constant is tainted if its statement
-      reaches `sorryAx`: trust excuses its proof, not its statement. -/
+      them over the walk's edges. A trusted constant (one that the `trusted` predicate
+      holds for: rules 1 and 2, not rule 3) is tainted if its statement reaches
+      `sorryAx`: trust excuses its proof, not its statement. -/
   tainted : Std.HashSet Name
   /-- Project constants whose walk edges name `sorryAx`. For an untrusted constant
-      these are its type and value, for a trusted one only its statement
-      (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
+      these are its type and value, a rule-3 model included. For a constant that the
+      `trusted` predicate holds for, only its statement (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
       therefore not a direct carrier. -/
   direct : Std.HashSet Name
   /-- The walk edges of every root: `statementChildren` for a trusted root, the
@@ -269,7 +270,9 @@ structure TaintResult where
     recognises it because the target test precedes the blocked test.
 
     A trusted root (`trusted`) has its statement as its only out-edges
-    (`statementChildren`). The trusted-base decision excuses its proof but not its
+    (`statementChildren`). The caller passes only the members of T whose trust
+    excuses a proof (`Taint.excusingTrust`). A rule-3 model is walked like an untrusted
+    constant. The trusted-base decision excuses its proof but not its
     statement, so a `sorry` behind the statement still taints it and its callers.
 
     `childrenOverride` replaces the environment's out-edges for the untrusted names
@@ -561,6 +564,8 @@ def nodeKind (f : NodeFacts) : AssumptionNodeKind :=
 structure SetWalkContext where
   env : Environment
   isProject : Name → Bool
+  /-- The members of T whose trust excuses a proof (`Taint.excusingTrust`). A rule-3
+      model is not one of them and gets an ordinary project node. -/
   trusted : Name → Bool
   /-- `TaintResult.childrenOf`: the walk edges of an untrusted project name and the
       statement edges of a trusted one. -/

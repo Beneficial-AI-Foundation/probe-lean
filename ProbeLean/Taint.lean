@@ -32,7 +32,9 @@ structure MergedDecl where
 
 /-- Everything `verification-status` is derived from. -/
 structure ProjectTaint where
-  /-- T: trusted project constants with their `trusted-reason`. -/
+  /-- T: trusted project constants with their `trusted-reason`. The walks treat only
+      the members with reason `axiom` or `externally_verified` as trusted
+      (`excusingTrust`). A rule-3 member keeps its reason as a label. -/
   trust : Std.HashMap Name String
   /-- The walk's result over P. -/
   taint : TaintResult
@@ -433,7 +435,16 @@ def generatedTrustedAxioms (env : Environment) (consts : Array (Name × Constant
     if trust[n]? == some "axiom" && !isSourceVisible env n ci then some n else none
   axs.qsort fun a b => a.toString < b.toString
 
-/-- The walk over P. A member of T contributes only its statement. Merged declarations follow every version's
+/-- The members of T whose trust excuses their proof (`excusesProof`): the constants
+    the taint walk and the set walk treat as trusted. A rule-3 model is not one of
+    them. Both walks follow its type and value like those of an untrusted constant. -/
+def excusingTrust (trust : Std.HashMap Name String) (n : Name) : Bool :=
+  match trust[n]? with
+  | some reason => excusesProof reason
+  | none => false
+
+/-- The walk over P. A member of T trusted by rule 1 or 2 contributes only its statement
+    (`excusingTrust`). A rule-3 model contributes its type and value. Merged declarations follow every version's
     dependencies (`mergedChildrenMap`). These are project/project pairs and the
     cross-boundary names walked from their project versions. Every cross-boundary name
     (`crossNames`) counts as a project constant whatever module the environment
@@ -442,19 +453,19 @@ def runProjectTaint (env : Environment) (pFilter : ProjectFilter)
     (consts : Array (Name × ConstantInfo)) (trust : Std.HashMap Name String)
     (merged : Array MergedDecl := #[]) (crossNames : Array Name := #[]) : TaintResult :=
   let crossSet := Std.HashSet.ofArray crossNames
-  projectTaint env (fun n => pFilter.contains env n || crossSet.contains n) trust.contains
+  projectTaint env (fun n => pFilter.contains env n || crossSet.contains n) (excusingTrust trust)
     (consts.map (·.1)) (childrenOverride := mergedChildrenMap merged)
 
-/-- The proof edges of the merged trusted names (`assumptionNode`'s
-    `proofOverride`): the union of `proofInfoChildren` over the project versions. Every
-    merged trusted name gets an entry, an empty one if no version has a value. So the
+/-- The proof edges of the merged names trusted by rule 1 or 2 (`excusingTrust`,
+    `assumptionNode`'s `proofOverride`): the union of `proofInfoChildren` over the
+    project versions. Every such name gets an entry, an empty one if no version has a value. So the
     proof edges never hold the value of a version outside P, such as a dependency
     theorem merged with a project axiom. The set walk follows such a version through
     `duplicateVersions`, without the trust excuse. -/
 def mergedProofMap (merged : Array MergedDecl) (trust : Std.HashMap Name String)
     : Std.HashMap Name (Array Name) :=
   merged.foldl (init := {}) fun acc m =>
-    if !trust.contains m.declName then acc
+    if !excusingTrust trust m.declName then acc
     else
       let (edges, _) := m.versions.foldl (init := ((#[] : Array Name), ({} : Std.HashSet Name)))
         fun acc (_, ci) => (proofInfoChildren ci).foldl (init := acc) fun (out, seen) c =>
@@ -479,7 +490,7 @@ def runAssumptionSets (env : Environment) (pFilter : ProjectFilter)
   let crossSet := Std.HashSet.ofArray crossNames
   assumptionSets
     { env, isProject := fun n => pFilter.contains env n || crossSet.contains n,
-      trusted := trust.contains, childrenOf := taint.childrenOf,
+      trusted := excusingTrust trust, childrenOf := taint.childrenOf,
       proofOverride := mergedProofMap merged trust, axiomVersion := axiomVersions.contains,
       extraEdges }
     (consts.map (·.1))
@@ -633,13 +644,17 @@ def formatTrustHeader (n : Nat) : String :=
 /-- A `check-axioms` T line: the constant, its `trusted-reason`, the module the
     environment attributes it to and, for a rule-3 entry (`external`), its statement.
     The type is what a reviewer of a hand-written model has to judge.
-    `statementTainted` appends ` [statement tainted]`: the rules trust the constant,
-    but its statement rests on an unexcused project `sorry`, so its atom does not
-    read `trusted`. -/
+    `tainted` appends a suffix: the rules trust the constant, but the walk reaches an
+    unexcused project `sorry` from it, so its atom does not read `trusted`. The suffix
+    is ` [statement tainted]` for rules 1 and 2, whose walk edges are the statement, and
+    ` [tainted]` for rule 3, whose walk edges are the type and the value
+    (`excusesProof`). -/
 def formatTrustedLine (n : Name) (reason : String) (module : Name) (type : Option String)
-    (statementTainted : Bool := false) : String :=
+    (tainted : Bool := false) : String :=
   s!"  {n} [{reason}] {module}" ++ (match type with | some t => s!" : {t}" | none => "") ++
-    (if statementTainted then " [statement tainted]" else "")
+    (if !tainted then ""
+     else if excusesProof reason then " [statement tainted]"
+     else " [tainted]")
 
 /-- Whether a type, after its `∀` binders, is `verifyBVExpr … = true` or
     `verifyCert … = true`: the statement of a `bv_decide` axiom. -/

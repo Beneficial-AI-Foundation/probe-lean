@@ -4022,7 +4022,7 @@ def testTrustListingFormat (result : TestResult) : IO TestResult := do
     (formatTrustedLine `Foo.op "external" `Pkg.FunsExternal (some "Nat → Nat") ==
       "  Foo.op [external] Pkg.FunsExternal : Nat → Nat") result
   result ← test "trusted line: statement tainted"
-    (formatTrustedLine `Foo.ax "axiom" `Pkg.Basic none (statementTainted := true) ==
+    (formatTrustedLine `Foo.ax "axiom" `Pkg.Basic none (tainted := true) ==
       "  Foo.ax [axiom] Pkg.Basic [statement tainted]") result
   result ← test "generated-axiom note: one line, count and names"
     (formatGeneratedAxiomNote #[`t._native.native_decide.ax_1_1, `u._native.decide.ax_1_1] ==
@@ -6430,6 +6430,122 @@ def runSuiteI (result : TestResult) : IO TestResult := do
   result ← testRecursiveBodyDeps result
   return result
 
+-- ============================================================
+-- Rule-3 body walk (issue #182)
+--
+-- Rule 3 still labels a clean model, but both walks follow its type and
+-- value (`excusesProof`, `Taint.excusingTrust`). The test builds the trust map by
+-- hand. The declarations are in `Tests.Main` and carry no tag, so `trustedReason`
+-- gives them no reason. The map gives the reasons they would get in a `*External`
+-- module, with `vouched` tagged `@[externally_verified]`.
+-- ============================================================
+
+namespace R3Env
+set_option warn.sorry false
+-- `noncomputable`: compiled, a closed `sorry` term would run, and panic, at initialisation.
+
+/-- A model with a `sorry` body (cases H, J, K of issue #182). -/
+noncomputable def model : Nat := sorry
+/-- An untrusted helper with a `sorry`. -/
+noncomputable def holey : Nat := sorry
+/-- A model that reaches a `sorry` through `holey`. -/
+noncomputable def indirect : Nat := holey
+/-- A clean model. -/
+noncomputable def clean : Nat := 0
+/-- A lemma a human vouches for (rule 2), with a `sorry` proof. -/
+theorem vouched : clean = 0 := sorry
+/-- A model whose body uses the vouched lemma: rule 2 excuses its proof. -/
+noncomputable def useVouched : Nat := (fun (_ : clean = 0) => 1) vouched
+/-- An untrusted caller of the tainted model. -/
+theorem caller : model = model := rfl
+/-- An untrusted caller of the clean model. -/
+theorem cleanCaller : clean = clean := rfl
+
+end R3Env
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let roots : Array Name := #[`R3Env.model, `R3Env.holey, `R3Env.indirect, `R3Env.clean,
+    `R3Env.vouched, `R3Env.useVouched, `R3Env.caller, `R3Env.cleanCaller]
+  let isProject : Name → Bool := (`R3Env).isPrefixOf
+  let trust : Std.HashMap Name String :=
+    [(`R3Env.model, "external"), (`R3Env.indirect, "external"), (`R3Env.clean, "external"),
+     (`R3Env.useVouched, "external"), (`R3Env.vouched, "externally_verified")].foldl
+      (init := {}) fun m (n, r) => m.insert n r
+  let tr := projectTaint env isProject (excusingTrust trust) roots
+  let old := projectTaint env isProject trust.contains roots
+  let ctx : SetWalkContext :=
+    { env := env, isProject := isProject, trusted := excusingTrust trust,
+      childrenOf := tr.childrenOf }
+  let sets := (assumptionSets ctx roots).sets
+  let setOf (n : Name) : Array Name := sets.getD n #[]
+  let checks : Array (String × Bool) := #[
+    ("excusingTrust: rule 3 does not excuse", !excusingTrust trust `R3Env.model),
+    ("excusingTrust: rule 2 excuses", excusingTrust trust `R3Env.vouched),
+    ("excusingTrust: a name outside T", !excusingTrust trust `R3Env.holey),
+    ("rule-3 model with a sorry body is a direct carrier",
+      tr.direct.contains `R3Env.model && tr.tainted.contains `R3Env.model),
+    ("rule-3 model reaching a sorry through a helper is tainted, not direct",
+      tr.tainted.contains `R3Env.indirect && !tr.direct.contains `R3Env.indirect),
+    ("a caller of a tainted model is tainted", tr.tainted.contains `R3Env.caller),
+    ("a clean model and its caller are clean",
+      !tr.tainted.contains `R3Env.clean && !tr.tainted.contains `R3Env.cleanCaller),
+    ("a model using a vouched lemma is clean", !tr.tainted.contains `R3Env.useVouched),
+    ("the vouched lemma stays clean", !tr.tainted.contains `R3Env.vouched),
+    ("the old statement-only walk missed the model and its caller",
+      !old.tainted.contains `R3Env.model && !old.tainted.contains `R3Env.caller),
+    ("assumptions: the model holds sorryAx, not its own name",
+      setOf `R3Env.model == #[``sorryAx]),
+    ("assumptions: the caller holds sorryAx", setOf `R3Env.caller == #[``sorryAx]),
+    ("assumptions: a clean model is empty", setOf `R3Env.clean == #[]),
+    ("assumptions: a model using a vouched lemma names the lemma",
+      setOf `R3Env.useVouched == #[`R3Env.vouched])]
+  let items ← checks.mapM fun (nm, ok) => `(($(quote nm), $(quote ok)))
+  elabCommand (← `(def $(mkIdent `r3EnvChecks) : Array (String × Bool) :=
+    #[$items,*]))
+
+/-- The environment-backed checks of the rule-3 body walk (the block above). -/
+def testRule3BodyWalk (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing the rule-3 body walk (issue #182)..."
+  result ← test "rule-3 body walk checks were generated" (r3EnvChecks.size ≥ 14) result
+  for (name, ok) in r3EnvChecks do
+    result ← test name ok result
+  return result
+
+/-- `excusesProof` on the three `trusted-reason` values. -/
+def testExcusesProof (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing excusesProof..."
+  result ← test "excusesProof: axiom" (excusesProof "axiom") result
+  result ← test "excusesProof: externally_verified" (excusesProof "externally_verified") result
+  result ← test "excusesProof: external" (!excusesProof "external") result
+  return result
+
+/-- The T-line suffix of a tainted member: ` [tainted]` for rule 3, whose type and value
+    the walk follows, ` [statement tainted]` for rules 1 and 2. -/
+def testFormatTrustedLineTainted (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println ""
+  IO.println "Testing the T-line suffix of a tainted member..."
+  result ← test "trusted line: tainted rule-3 model"
+    (formatTrustedLine `Foo.op "external" `Pkg.FunsExternal (some "Nat") (tainted := true) ==
+      "  Foo.op [external] Pkg.FunsExternal : Nat [tainted]") result
+  result ← test "trusted line: tainted rule-2 lemma"
+    (formatTrustedLine `Foo.l "externally_verified" `Pkg.Basic none (tainted := true) ==
+      "  Foo.l [externally_verified] Pkg.Basic [statement tainted]") result
+  return result
+
+def runSuiteJ (result : TestResult) : IO TestResult := do
+  let mut result := result
+  result ← testExcusesProof result
+  result ← testFormatTrustedLineTainted result
+  result ← testRule3BodyWalk result
+  return result
+
 def main : IO UInt32 := do
   let mut result : TestResult := { passed := 0, failed := 0 }
   result ← runSuiteA result
@@ -6441,6 +6557,7 @@ def main : IO UInt32 := do
   result ← runSuiteG result
   result ← runSuiteH result
   result ← runSuiteI result
+  result ← runSuiteJ result
 
   IO.println ""
   IO.println s!"Results: {result.passed} passed, {result.failed} failed"

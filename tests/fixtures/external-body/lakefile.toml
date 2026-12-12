@@ -1,0 +1,10 @@
+name = "extbody"
+defaultTargets = ["Ext"]
+
+# Hand-written models of `*External` modules with a `sorry` in their body (issue
+# #182). Rule 3 labels a model `external`, but the walks follow its type and value,
+# so the `sorry` taints the model and its callers. `check.py` holds the expected
+# statuses, sets and `check-axioms` lines.
+[[lean_lib]]
+name = "Ext"
+globs = ["Ext.+"]

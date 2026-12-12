@@ -242,7 +242,7 @@ where the value comes from: auto (computed from the environment), config
 | `specs` | array or absent | auto | Theorem atoms whose statement mentions this atom. Only spec targets have `specs`, see [spec-relationships.md](spec-relationships.md). Absent when empty. An atom is "specified" when `specs` is non-empty. |
 | `primary-spec` | string or absent | auto | The primary specification theorem, see [spec-relationships.md](spec-relationships.md). |
 | `verification-status` | string or absent | auto | One of the five values in [Verification status](#verification-status-and-the-trusted-base). |
-| `trusted-reason` | string or absent | auto | Only when `verification-status` is `"trusted"`: `"axiom"`, `"externally_verified"` or `"external"`. A member of T whose statement rests on a project `sorry` has none. |
+| `trusted-reason` | string or absent | auto | Only when `verification-status` is `"trusted"`: `"axiom"`, `"externally_verified"` or `"external"`. A member of T that the walk finds tainted has none: by its statement for rules 1 and 2, by its type or value for rule 3. |
 | `status-origin` | string or absent | auto | `"kernel-taint"` on an atom that reads `"verified"` because the walk found a reachable project `sorry`, a member of T with a tainted statement included. See [Re-deriving statuses](#re-deriving-statuses). |
 | `assumptions` | array or absent | auto | The axioms and trusted constants that the atom rests on, other than `propext`, `Classical.choice` and `Quot.sound`. Present on every atom with a status, absent under `--skip-verify`. See [Assumptions](#assumptions). |
 | `codomain-head` | string or absent | auto | Head constant of the result type after stripping `∀`/`→` binders, if it is a constant. |
@@ -444,15 +444,16 @@ every project module of the import closure (the set P, see
 
 - the project boundary. Lean and every dependency package in `lake-manifest.json` are trusted
   wholesale.
-- the proof of each member of the trusted base T inside the project, defined by the three rules
-  below. The walk still follows the statement of a member of T.
+- the proof of each member of the trusted base T inside the project that rule 1 or 2 trusts.
+  T is defined by the three rules below. The walk still follows the statement of such a
+  member, and it follows the type and the value of a rule-3 model.
 
 | Status | Meaning |
 |--------|---------|
-| `"trusted"` | In T, and its statement does not rest on a project `sorry`. `trusted-reason` says why. |
-| `"unverified"` | The declaration's own type or value names `sorryAx` (a direct carrier). For a member of T, only its type counts. |
+| `"trusted"` | In T, and its statement (for rule 3, its type and value) does not rest on a project `sorry`. `trusted-reason` says why. |
+| `"unverified"` | The declaration's own type or value names `sorryAx` (a direct carrier). For a member of T by rule 1 or 2, only its type counts. |
 | `"verified"` | Locally sorry-free, but an unexcused project `sorry` is reachable from it. |
-| `"transitively-verified"` | No project `sorry` is reachable except through the proof of a trusted declaration ("clean modulo T"). |
+| `"transitively-verified"` | No project `sorry` is reachable except through the proof of a declaration trusted by rule 1 or 2 ("clean modulo T"). |
 | `"failed"` | Currently never produced. |
 
 Under `--skip-enrich`, atoms that are clean modulo T read `"verified"`, and
@@ -468,10 +469,12 @@ The trusted base, one shared rule set (`ProbeLean/Trust.lean`) in precedence ord
    declaration's source range is in the set.
 3. `"external"`: a non-proof in a module whose name ends with `External`, trusted as a model
    whatever its type. A non-proof is neither a kernel theorem (a `theorem` or a Prop-valued
-   projection, which reads `kind: "projection"`) nor Prop-typed.
+   projection, which reads `kind: "projection"`) nor Prop-typed. This rule is a label only: the
+   walk follows the type and the value of a model, so a model whose body reaches a project
+   `sorry` is tainted, and so are its callers (since 0.27.0).
 
-Trust excuses a declaration's proof, not its statement. The walk follows the type of a trusted
-declaration and not its value. For a trusted inductive type or structure, it also follows the
+Trust by rule 1 or 2 excuses a declaration's proof, not its statement. The walk follows the type
+of such a declaration and not its value. For a trusted inductive type or structure, it also follows the
 constructors. A `sorry` in its proof or below it does not taint its callers. If
 its statement rests on a project `sorry`, it reads `"unverified"` or `"verified"` like any other
 declaration, without `trusted-reason`. See
@@ -506,7 +509,8 @@ than probe-lean 0.16.0 have no marker and must be re-extracted, not re-enriched.
 
 `assumptions` is the assumption set of the atom: every axiom and trusted constant that it rests
 on, other than the standard axioms `propext`, `Classical.choice` and `Quot.sound`. If the proof of
-a trusted constant uses `sorry`, the set lists that constant instead of `sorryAx`. The rules are
+a constant trusted by rule 1 or 2 uses `sorry`, the set lists that constant instead of `sorryAx`.
+A rule-3 model is treated like an untrusted constant, so its name never enters a set. The rules are
 in [verification-status.md](verification-status.md#assumption-sets).
 
 ```json

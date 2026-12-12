@@ -76,3 +76,7 @@ tests/fixtures/private-collision/.verilib/
 tests/fixtures/private-collision/lake-manifest.json
 tests/fixtures/private-collision/extract.stderr
 tests/fixtures/private-collision/check-axioms.out
+tests/fixtures/external-body/.verilib/
+tests/fixtures/external-body/lake-manifest.json
+tests/fixtures/external-body/extract.stderr
+tests/fixtures/external-body/check-axioms.out
