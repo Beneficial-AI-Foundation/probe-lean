@@ -8,8 +8,10 @@ Run from this directory, after
     probe-lean check-axioms . > check-axioms.out
     python3 check.py
 
-Rule 3 labels every non-proof of a `*External` module as a model (`trusted-reason:
-"external"`), but the walks follow its type and value. Cases H (`Ext.CheatExternal`),
+Rule 3 puts every non-proof of a `*External` module in T as a model (reason
+`external`), but the walks follow its type and value. A clean model reads `trusted`
+with `trusted-reason: "external"`. A tainted model has no `trusted-reason`, and only
+its T line in `check-axioms` shows `[external]`. Cases H (`Ext.CheatExternal`),
 J (`Ext.AnyExternal`) and K (`Ext.ClaimExternal`) each hide a `sorry` in a model and
 use it to prove `(1 : Nat) = 2` in `Ext.Use`. Each model must be `unverified` and each
 proof tainted. Probe-lean 0.26.0 and earlier read the models `trusted` and the proofs

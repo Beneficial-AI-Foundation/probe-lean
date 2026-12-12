@@ -250,12 +250,13 @@ def statementChildren (env : Environment) (c : Name) : Array Name :=
 /-- Result of the project-boundary taint walk. -/
 structure TaintResult where
   /-- Project constants that are **not clean modulo T**: `sorryAx` is reachable from
-      them over the walk's edges. A trusted constant is tainted if its statement
-      reaches `sorryAx`: trust excuses its proof, not its statement. -/
+      them over the walk's edges. A trusted constant (one that the `trusted` predicate
+      holds for: rules 1 and 2, not rule 3) is tainted if its statement reaches
+      `sorryAx`: trust excuses its proof, not its statement. -/
   tainted : Std.HashSet Name
   /-- Project constants whose walk edges name `sorryAx`. For an untrusted constant
-      these are its type and value, for a trusted one only its statement
-      (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
+      these are its type and value, a rule-3 model included. For a constant that the
+      `trusted` predicate holds for, only its statement (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
       therefore not a direct carrier. -/
   direct : Std.HashSet Name
   /-- The walk edges of every root: `statementChildren` for a trusted root, the

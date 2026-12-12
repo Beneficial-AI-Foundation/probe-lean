@@ -122,7 +122,7 @@ Lean accepts two modules that restate a theorem with the same name and statement
 
 #### Verification status
 
-A kernel walk over every constant of every project module that the import loads (the set P) decides `verification-status`. The walk does not use the build log or the emitted dependency graph. It stops at the project boundary. For a member of the trusted base trusted by rule 1 or 2 (axioms and the `externally_verified` tag set), it follows the statement and not the proof. A `sorry` in the proof of such a declaration does not taint its callers. A `sorry` behind its statement does. For a non-proof in a `*External` module (rule 3), it follows the type and the value, as for an untrusted constant: rule 3 only labels a clean model `trusted`. The walk prints its totals:
+A kernel walk over every constant of every project module that the import loads (the set P) decides `verification-status`. The walk does not use the build log or the emitted dependency graph. It stops at the project boundary. For a member of the trusted base trusted by rule 1 or 2 (axioms and the `externally_verified` tag set), it follows the statement and not the proof. A `sorry` in the proof of such a declaration does not taint its callers. A `sorry` behind its statement does. For a model that rule 3 trusts (a non-proof in a `*External` module that rules 1 and 2 do not trust), it follows the type and the value, as for an untrusted constant: rule 3 only labels a clean model `trusted`. The walk prints its totals:
 
 ```
 Project constants: 11293 in 231 module(s) | trusted: 149 | direct sorry carriers: 3 | tainted: 112
