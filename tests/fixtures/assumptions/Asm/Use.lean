@@ -1,7 +1,7 @@
 import Dep.Basic
 import Dep.DepExternal
 import Dep.Merge
-import Asm.FooExternal
+import Asm.FunsExternal
 
 /-! Callers of the dependency rows and of the trusted constructor and recursor. -/
 

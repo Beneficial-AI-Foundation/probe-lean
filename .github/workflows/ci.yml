@@ -171,6 +171,23 @@ jobs:
           lake build
           python3 check.py "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean"
 
+      # Rule 3 accepts only the module names FunsExternal and TypesExternal (#185).
+      # `Toy.NotExternal` ends with `External` but its `sorry` model is not trusted, and
+      # each command prints the two `Note(rule 3):` lines.
+      - name: End-to-end rule-3 module-name check
+        run: |
+          diff lean-toolchain tests/fixtures/rule3-names/lean-toolchain \
+            || { echo "::error::tests/fixtures/rule3-names/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          cd tests/fixtures/rule3-names
+          rm -f .verilib/probes/lean_*.json
+          lake build
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          cat extract.stderr >&2
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . >check-axioms.out 2>check-axioms.err || {
+            status=$?; cat check-axioms.err >&2; exit "$status"; }
+          python3 check.py
+
       # Merged declarations under the module system: two `module` files export the
       # same `public theorem`, one `by sorry`. The import at the private level keeps
       # each module's own body in the environment header, so the walk sees the sorry
@@ -348,6 +365,7 @@ jobs:
           cp lean-toolchain tests/fixtures/private-collision/lean-toolchain
           cp lean-toolchain tests/fixtures/stale/lean-toolchain
           cp lean-toolchain tests/fixtures/lakefile-lean/lean-toolchain
+          cp lean-toolchain tests/fixtures/rule3-names/lean-toolchain
           # Clear any stale build dir but KEEP lake-manifest.json — lean-action's
           # build precondition needs it; the Cli rev is rewritten below.
           rm -rf .lake
@@ -478,6 +496,23 @@ jobs:
           cd tests/fixtures/assumptions
           lake build
           python3 check.py "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean"
+
+      # Rule 3 accepts only the module names FunsExternal and TypesExternal (#185).
+      # `Toy.NotExternal` ends with `External` but its `sorry` model is not trusted, and
+      # each command prints the two `Note(rule 3):` lines.
+      - name: End-to-end rule-3 module-name check
+        run: |
+          diff lean-toolchain tests/fixtures/rule3-names/lean-toolchain \
+            || { echo "::error::tests/fixtures/rule3-names/lean-toolchain must match the root lean-toolchain"; exit 1; }
+          cd tests/fixtures/rule3-names
+          rm -f .verilib/probes/lean_*.json
+          lake build
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" extract . 2>extract.stderr || {
+            status=$?; cat extract.stderr >&2; exit "$status"; }
+          cat extract.stderr >&2
+          "$GITHUB_WORKSPACE/.lake/build/bin/probe-lean" check-axioms . >check-axioms.out 2>check-axioms.err || {
+            status=$?; cat check-axioms.err >&2; exit "$status"; }
+          python3 check.py
 
       # Merged declarations under the module system: two `module` files export the
       # same `public theorem`, one `by sorry`. The import at the private level keeps

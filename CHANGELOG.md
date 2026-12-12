@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-11
+
+### Changed
+
+- Rule 3 of the trusted base applies only to a project module whose last name component is exactly `FunsExternal` or `TypesExternal`, the two files that Aeneas asks the user to write by hand (#185). Up to 0.26.0 it applied to every module whose last component ended with `External`. The target author picks module names, so a rename such as `Toy.NotExternal` turned each `sorry` model in that module into a trusted constant, and its callers read `"transitively-verified"`. A project that used another `*External` name loses rule-3 trust there. A non-proof with `sorry` and without `@[externally_verified]` then reads `"unverified"`, or `"verified"` with `"status-origin": "kernel-taint"` when Lean moves the `sorry` into an auxiliary `X._proof_N` constant. A caller that is not itself trusted and has no `sorry` of its own reads `"verified"` with `"status-origin": "kernel-taint"`. The Aeneas targets dalek, SPQR, SymCRust and KVAC use only the two accepted names. `extract` and `check-axioms` print two notes on stderr, each only if its list is not empty: `Note(rule 3): … named FunsExternal or TypesExternal; rule 3 applies to their non-proof declarations: …` and `Note(rule 3): … end with External but are not FunsExternal or TypesExternal; rule 3 does not trust them: …`. The output format does not change. See docs/verification-status.md, section "Rule 3".
+- The `assumptions` fixture module `Asm.FooExternal` is now `Asm.FunsExternal`, and the example atom `external_helper` is in `ExampleProject.FunsExternal`.
+
+### Added
+
+- The end-to-end fixture `tests/fixtures/rule3-names`, run in the `test` and `test-newest` CI jobs.
+
 ### Fixed
 
 - The matcher and proof rule of `isInternalName` matches whole name components, not substrings. It matches a component only if the component is `match_<digits>` (with more `_<digits>` groups) or `proof_<digits>`. Components that start with `_`, such as `_proof_1`, are still internal through the other rules. Before, a human-written name was dropped as internal if it contained `match_` or `proof_` anywhere, for example `symbols_match_count` or `lemma_proof_of_x`, or `._` inside a quoted component, for example `Foo.«x._y»`. This rule no longer drops these names. A name that another rule of `isInternalName` matches, for example the suffix `.mk`, is still dropped. The copies of `isInternalName` in `tools/audit/Audit.lean`, `Audit2.lean`, `Audit4.lean`, `Audit5.lean` and `Audit6.lean` use the same rule.

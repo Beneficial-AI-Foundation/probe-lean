@@ -21,15 +21,27 @@ namespace ProbeLean
 
 open Lean
 
-/-- Rule 3's module test: the module name ends with `External` (the `*External.lean`
-    convention of Aeneas targets, for example `Curve25519Dalek.FunsExternal`). Keyed on the
-    module name rather than the source path so it also fires when the path lookup
-    fails. -/
+/-- The last module name components that rule 3 accepts: the two files Aeneas asks the
+    user to write by hand, for example `Curve25519Dalek.FunsExternal`. -/
+def externalModuleNames : Array String := #["FunsExternal", "TypesExternal"]
+
+/-- Rule 3's module test: the last component of the module name is `FunsExternal` or
+    `TypesExternal` (`externalModuleNames`). Any other suffix does not count, because
+    the target author picks module names (issue #185). Keyed on the module name rather
+    than the source path so it also fires when the path lookup fails. -/
 def isExternalModule (moduleName : Name) : Bool :=
   -- The last component decides; testing it directly avoids printing the name,
   -- which matters when this runs over every project constant.
   match moduleName with
-  | .str _ s => s.endsWith "External"
+  | .str _ s => externalModuleNames.contains s
+  | _ => false
+
+/-- A module whose last component ends with `External` but that rule 3 does not
+    accept, for example `Toy.NotExternal`. Rule 3 accepted such a module before
+    issue #185, so `extract` and `check-axioms` name it in a note. -/
+def isNearMissExternalModule (moduleName : Name) : Bool :=
+  match moduleName with
+  | .str _ s => s.endsWith "External" && !externalModuleNames.contains s
   | _ => false
 
 /-- `X.mvcgen_spec`: the companion theorem Aeneas's `@[step]` generates next to a
@@ -61,8 +73,9 @@ def isCompanionName : Name → Bool
        projection, a generated `.mvcgen_spec` companion, an `instX.field` helper.
        Those were exactly the false-trust paths of the source scan. The source scan
        no longer feeds trust.
-    3. a non-proof in a `*External` module: Aeneas's trust-base convention for
-       hand-written models of external functions and types. `isProof` is true for every
+    3. a non-proof in a module named `FunsExternal` or `TypesExternal`
+       (`isExternalModule`): Aeneas's trust-base convention for hand-written models of
+       external functions and types. `isProof` is true for every
        kernel theorem (a `theorem` or a Prop-valued projection) and for any other
        declaration whose type is a proposition (`def admitted : False := sorry`, an
        `opaque` of Prop type). Those carry proofs and get their normal status.
