@@ -489,7 +489,7 @@ def runAnalysisViaLakeEnv (projectPath : System.FilePath) (pp : PreparedProject)
   IO.println "Extracting declarations..."
   let consts := projectConstants env pFilter
   let fileCache : FileCache ← IO.mkRef {}
-  let pathCache : ModulePathCache ← IO.mkRef {}
+  let pathCache ← seedModulePathCache projectPath pp.sourcePaths
   let (pt, attrs) ← computeProjectTaint env projectPath pFilter fileCache pathCache consts
     (moduleCount := pp.headers.size) (computeAssumptions := computeAssumptions)
   let decls := getProjectDeclsFrom env consts selFilter pt.mergedVersions

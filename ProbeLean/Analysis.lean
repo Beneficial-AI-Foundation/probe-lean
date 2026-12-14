@@ -1443,6 +1443,20 @@ def foldAtomDeps (env : Environment) (isProjectMember : Name → Bool)
     instead of one per declaration. -/
 abbrev ModulePathCache := IO.Ref (Std.HashMap Name String)
 
+/-- A `ModulePathCache` seeded with the source paths that Lake reports for the
+    project's modules (`PreparedProject.sourcePaths`), so a module of a library with a
+    `srcDir` gets the file Lake compiles, not `<project>/<Mod>.lean` (issue #176). A
+    seeded path whose file is missing is cached as `""`, never replaced by a file at
+    the project root. Modules not in `sources` still go through
+    `getModuleSourcePath`. -/
+def seedModulePathCache (projectPath : System.FilePath)
+    (sources : Array (Name × String)) : IO ModulePathCache := do
+  let mut m : Std.HashMap Name String := {}
+  for (mod, rel) in sources do
+    let rel := stripLeadingDotSlash rel
+    m := m.insert mod (if ← (projectPath / rel).pathExists then rel else "")
+  IO.mkRef m
+
 /-- `getModuleSourcePath` through the cache. -/
 def moduleSourcePathCached (cache : ModulePathCache) (env : Environment)
     (projectPath : System.FilePath) (modName : Name) : IO String := do
