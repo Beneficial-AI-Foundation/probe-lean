@@ -306,7 +306,7 @@ each project axiom once, in the `check-axioms` listing of T. No tool can replace
 whether a set of axioms is consistent is undecidable, so no test finds every false axiom.
 
 The `assumptions` field shows what each proof trusts. It does not change the status. The
-assumption set `As(c)` of a constant `c` holds every axiom and trusted constant that `c` rests on,
+assumption set `As(c)` of a constant `c` holds every axiom and `@[externally_verified]` constant that `c` rests on,
 other than the standard axioms S (`propext`, `Classical.choice`, `Quot.sound`). The first
 matching rule applies:
 
@@ -358,7 +358,7 @@ type, and the constructors of an inductive. `outside(c)` is the edges of the ver
 above). It is not excused, so a project axiom merged with a dependency theorem that uses `sorry`
 lists `sorryAx`. `proof(c)` is the constants of the value of a `def`, `theorem` or `opaque`, the
 union over the project versions for a merged name. Other kinds have no proof edges. So the leaves of
-a set are axioms and the trusted constants that cut off a `sorry`. If a vouched lemma has a full
+a set are axioms and the `@[externally_verified]` constants that cut off a `sorry`. If a vouched lemma has a full
 proof through another vouched lemma that has a `sorry`, both the lemma and the axioms of the other
 lemma's statement flow through. A value can name the constants of its statement (a type argument, an
 `rfl` term), so a member of T whose statement rests on a `sorry` can list its own name next to

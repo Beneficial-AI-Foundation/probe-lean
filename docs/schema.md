@@ -244,7 +244,7 @@ where the value comes from: auto (computed from the environment), config
 | `verification-status` | string or absent | auto | One of the five values in [Verification status](#verification-status-and-the-trusted-base). |
 | `trusted-reason` | string or absent | auto | Only when `verification-status` is `"trusted"`: `"axiom"`, `"externally_verified"` or `"external"`. A member of T that the walk finds tainted has none: by its statement for rules 1 and 2, by its type or value for rule 3. |
 | `status-origin` | string or absent | auto | `"kernel-taint"` on an atom that reads `"verified"` because the walk found a reachable project `sorry`, a member of T with a tainted statement included. See [Re-deriving statuses](#re-deriving-statuses). |
-| `assumptions` | array or absent | auto | The axioms and trusted constants that the atom rests on, other than `propext`, `Classical.choice` and `Quot.sound`. Present on every atom with a status, absent under `--skip-verify`. See [Assumptions](#assumptions). |
+| `assumptions` | array or absent | auto | The axioms and `@[externally_verified]` constants that the atom rests on, other than `propext`, `Classical.choice` and `Quot.sound`. Present on every atom with a status, absent under `--skip-verify`. See [Assumptions](#assumptions). |
 | `codomain-head` | string or absent | auto | Head constant of the result type after stripping `∀`/`→` binders, if it is a constant. |
 | `codomain-is-prop` | bool | auto | The result type is `Sort 0`. |
 | `codomain-last-arg-is-bool` | bool | auto | The final application argument of the result type is `Bool`. |
@@ -507,8 +507,8 @@ than probe-lean 0.16.0 have no marker and must be re-extracted, not re-enriched.
 
 ### Assumptions
 
-`assumptions` is the assumption set of the atom: every axiom and trusted constant that it rests
-on, other than the standard axioms `propext`, `Classical.choice` and `Quot.sound`. If the proof of
+`assumptions` is the assumption set of the atom: every axiom and `@[externally_verified]`
+constant that it rests on, other than the standard axioms `propext`, `Classical.choice` and `Quot.sound`. If the proof of
 a constant trusted by rule 1 or 2 uses `sorry`, the set lists that constant instead of `sorryAx`.
 A rule-3 model is treated like an untrusted constant, so its name never enters a set. The rules are
 in [verification-status.md](verification-status.md#assumption-sets).

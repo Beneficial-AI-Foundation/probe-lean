@@ -19,8 +19,8 @@
   is only a thin `constChildren` adapter.
 
   The module holds a second walk, the set walk (`assumptionSets`). It computes the
-  assumption set of every project constant: the axioms and trusted constants it
-  rests on, other than the standard axioms. It reuses the edges of the taint walk
+  assumption set of every project constant: the axioms and `@[externally_verified]`
+  constants it rests on, other than the standard axioms. It reuses the edges of the taint walk
   over P and enters dependency constants too. Its core (`assumptionSetsWith`) is
   generic over a `node` function in the same way, and `assumptionNode` is its
   `Environment` adapter.

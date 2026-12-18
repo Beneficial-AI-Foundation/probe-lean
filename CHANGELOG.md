@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `assumptions`: the set walk treats a model like an untrusted constant. A model's name never enters a set, and the `check-axioms` category `trusted (external)` no longer occurs. Where a model's `sorry` was excused, the sets now hold `sorryAx`, unless a member of T by rule 1 or 2 on the path excuses it and the set holds that member's name. A model whose body reaches a `sorry` in a dependency reads `["sorryAx"]` instead of its own name.
+- `assumptions`: the set walk treats a model like an untrusted constant. A model's name never enters a set, and the `check-axioms` category `trusted (external)` no longer occurs. Where a model's `sorry` was excused, the sets now hold `sorryAx`, unless a member of T by rule 1 or 2 on the path excuses it and the set holds that member's name. The set of a model whose body reaches a `sorry` in a dependency holds `sorryAx` instead of the model's own name.
 - `check-axioms` marks a tainted rule-3 entry of T with ` [tainted]`. Rules 1 and 2 keep ` [statement tainted]`.
 - New end-to-end fixture `tests/fixtures/external-body` with cases H, J and K of probe-lean-false-verified.
 
