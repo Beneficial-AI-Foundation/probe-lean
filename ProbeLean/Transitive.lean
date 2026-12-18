@@ -16,9 +16,9 @@ open Lean
 /-- The status the taint pass assigns to the constant `n`, with its `trusted-reason`.
     The first match wins: `unverified` if a direct carrier, `verified` if an
     unexcused project `sorry` is reachable, `trusted` if in T, and
-    `transitively-verified` otherwise. The walk follows a trusted constant's
-    statement, so a member of T whose statement rests on a `sorry` loses its trust
-    and its `trusted-reason`. `none` for a name outside P: the walk never assessed
+    `transitively-verified` otherwise. The walk follows the statement of a member of
+    T by rule 1 or 2 and the type and value of a rule-3 model, so a member of T that
+    rests on a `sorry` there loses its trust and its `trusted-reason`. `none` for a name outside P: the walk never assessed
     it, and absence from the analysis is not evidence of verification. -/
 def taintVerdict (pt : ProjectTaint) (n : Name) : Option (Option String × WebVerificationStatus) :=
   if !pt.constants.contains n then none

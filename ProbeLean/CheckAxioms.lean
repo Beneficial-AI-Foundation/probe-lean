@@ -19,9 +19,9 @@ namespace ProbeLean
 open Lean
 
 /-- The statements of the rule-3 entries of T, pretty-printed on one line each. A
-    hand-written model in a `*External` module is trusted once its type is not a
-    proposition. Nothing checks what that type says, so the type is what a reviewer
-    has to judge. -/
+    hand-written model in a `*External` module is in T once its type is not a
+    proposition, and reads `trusted` if its type and value reach no project `sorry`.
+    Nothing checks what the type says, so the type is what a reviewer has to judge. -/
 def externalStatements (env : Environment) (names : Array Name) : IO (Std.HashMap Name String) := do
   if names.isEmpty then return {}
   let act : MetaM (Std.HashMap Name String) := do

@@ -305,8 +305,8 @@ def projectTaint (env : Environment) (isProject trusted : Name → Bool)
 
 /-! ### Assumption sets
 
-`As(c)`: the axioms and trusted project constants that `c` rests on, other than
-the standard axioms. The definition is in `docs/verification-status.md`. -/
+`As(c)`: the axioms and `@[externally_verified]` constants that `c` rests on, other
+than the standard axioms. The definition is in `docs/verification-status.md`. -/
 
 /-- Lean's three standard axioms S. They never enter an assumption set. -/
 def standardAxioms : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
