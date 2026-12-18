@@ -112,3 +112,19 @@ head-line token `_root_.rootVouched` matches after the prefix is dropped, so no
 `Divergence(tag)` is printed for it. -/
 @[externally_verified] theorem _root_.rootVouched : (0 : Nat) < 5 := by sorry
 end Deep
+
+/-!
+A trusted coinductive predicate whose constructor names a `sorry` carrier (C11-1).
+`coViaUnfold` uses only the range-less `CoInf.functor_unfold`, whose proof goes through
+the flat inductive `CoInf._functor` to `coBad`. The fold looks through the coinductive
+companions, so `coViaUnfold` keeps the edge to `coBad`, and the graph agrees with the walk.
+-/
+def coBad : Nat := by sorry
+
+@[externally_verified]
+coinductive CoInf : Nat → Prop where
+  | step (n : Nat) : CoInf (n + coBad) → CoInf n
+
+theorem coViaUnfold : True := by
+  have := @CoInf.functor_unfold
+  trivial
