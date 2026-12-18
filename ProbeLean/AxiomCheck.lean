@@ -19,8 +19,8 @@
   is only a thin `constChildren` adapter.
 
   The module holds a second walk, the set walk (`assumptionSets`). It computes the
-  assumption set of every project constant: the axioms and trusted constants it
-  rests on, other than the standard axioms. It reuses the edges of the taint walk
+  assumption set of every project constant: the axioms and `@[externally_verified]`
+  constants it rests on, other than the standard axioms. It reuses the edges of the taint walk
   over P and enters dependency constants too. Its core (`assumptionSetsWith`) is
   generic over a `node` function in the same way, and `assumptionNode` is its
   `Environment` adapter.
@@ -250,12 +250,13 @@ def statementChildren (env : Environment) (c : Name) : Array Name :=
 /-- Result of the project-boundary taint walk. -/
 structure TaintResult where
   /-- Project constants that are **not clean modulo T**: `sorryAx` is reachable from
-      them over the walk's edges. A trusted constant is tainted if its statement
-      reaches `sorryAx`: trust excuses its proof, not its statement. -/
+      them over the walk's edges. A trusted constant (one that the `trusted` predicate
+      holds for: rules 1 and 2, not rule 3) is tainted if its statement reaches
+      `sorryAx`: trust excuses its proof, not its statement. -/
   tainted : Std.HashSet Name
   /-- Project constants whose walk edges name `sorryAx`. For an untrusted constant
-      these are its type and value, for a trusted one only its statement
-      (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
+      these are its type and value, a rule-3 model included. For a constant that the
+      `trusted` predicate holds for, only its statement (`statementChildren`). A vouched lemma (trusted, `sorry` in the proof only) is
       therefore not a direct carrier. -/
   direct : Std.HashSet Name
   /-- The walk edges of every root: `statementChildren` for a trusted root, the
@@ -271,6 +272,9 @@ structure TaintResult where
     A trusted root (`trusted`) has its statement as its only out-edges
     (`statementChildren`). The trusted-base decision excuses its proof but not its
     statement, so a `sorry` behind the statement still taints it and its callers.
+    The caller passes only the members of T whose trust excuses a proof
+    (`Taint.excusingTrust`). A rule-3 model is not one of them, so the walk follows
+    its type and value like those of an untrusted constant.
 
     `childrenOverride` replaces the environment's out-edges for the untrusted names
     it holds. The caller uses it for a name that several project modules declare
@@ -301,8 +305,8 @@ def projectTaint (env : Environment) (isProject trusted : Name → Bool)
 
 /-! ### Assumption sets
 
-`As(c)`: the axioms and trusted project constants that `c` rests on, other than
-the standard axioms. The definition is in `docs/verification-status.md`. -/
+`As(c)`: the axioms and `@[externally_verified]` constants that `c` rests on, other
+than the standard axioms. The definition is in `docs/verification-status.md`. -/
 
 /-- Lean's three standard axioms S. They never enter an assumption set. -/
 def standardAxioms : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
@@ -561,6 +565,8 @@ def nodeKind (f : NodeFacts) : AssumptionNodeKind :=
 structure SetWalkContext where
   env : Environment
   isProject : Name → Bool
+  /-- The members of T whose trust excuses a proof (`Taint.excusingTrust`). A rule-3
+      model is not one of them and gets an ordinary project node. -/
   trusted : Name → Bool
   /-- `TaintResult.childrenOf`: the walk edges of an untrusted project name and the
       statement edges of a trusted one. -/

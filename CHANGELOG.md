@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-18
+
+### Fixed
+
+- Rule 3 of the trusted base no longer hides a `sorry` in the body of a model (#182). The taint walk and the assumption-set walk follow the type and the value of every rule-3 model (a non-proof in a `*External` module that rules 1 and 2 do not trust), as for an untrusted constant. Before, the taint walk followed only its statement, and the set walk listed the model's name instead of a `sorryAx` in its value, so `def model : PLift False := sorry`, `def anything (α : Sort u) : α := sorry` or a `sorry` behind an irreducible alias of `Prop` let a theorem `(1 : Nat) = 2` read `"transitively-verified"`. A model whose type or value reaches a project `sorry` now reads `"unverified"` if it names `sorryAx` itself, otherwise `"verified"` with `"status-origin": "kernel-taint"`, without `trusted-reason`. Every constant whose walk edges reach it is tainted too. A model whose type and value reach no project `sorry` still reads `"trusted"` with `"trusted-reason": "external"`. Rules 1 and 2 do not change, so a model that uses an `@[externally_verified]` lemma with a `sorry` proof and a clean statement stays clean. An approximate scan of curve25519-dalek-lean-verify (96 models), SparsePostQuantumRatchet (253) and SymCRust-lean (2) at their current revisions found no model whose type or value reaches a project `sorry`.
+
+### Changed
+
+- `assumptions`: the set walk treats a model like an untrusted constant. A model's name never enters a set, and the `check-axioms` category `trusted (external)` no longer occurs. Where a model's `sorry` was excused, the sets now hold `sorryAx`, unless a member of T by rule 1 or 2 on the path excuses it and the set holds that member's name. The set of a model whose body reaches a `sorry` in a dependency holds `sorryAx` instead of the model's own name.
+- `check-axioms` marks a tainted rule-3 entry of T with ` [tainted]`. Rules 1 and 2 keep ` [statement tainted]`.
+- New end-to-end fixture `tests/fixtures/external-body` with cases H, J and K of probe-lean-false-verified.
+
 ## [0.25.1] - 2026-12-18
 
 ### Fixed
