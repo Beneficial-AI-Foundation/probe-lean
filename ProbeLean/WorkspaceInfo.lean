@@ -65,7 +65,7 @@ def relativeSourcePath (cwd path : String) : Option String :=
     (s.splitOn "/").filter fun c => !c.isEmpty && c != "."
   let pathParts := parts path
   let rel? : Option (List String) :=
-    if path.startsWith "/" || (System.Platform.isWindows && path.startsWith "\\") then
+    if (path : System.FilePath).isAbsolute then
       let cwdParts := parts cwd
       if !cwdParts.isEmpty && cwdParts.isPrefixOf pathParts then
         some (pathParts.drop cwdParts.length)
