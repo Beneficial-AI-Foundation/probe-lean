@@ -1,0 +1,6 @@
+{
+  "relevant-crate": "my-crate",
+  "extraction-artifact-suffixes": ["good"],
+  "is-hidden": ["Cfg.bad"],
+  "is-ignored": ["Cfg.bad"]
+}

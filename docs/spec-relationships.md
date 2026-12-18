@@ -103,7 +103,11 @@ Known limitations:
   axiom parent as generated, so the companion is the spec of `f`. Without it, `f` has no spec.
   The companion is not human-written.
 - probe-lean detects generated theorems by name shape only. Theorems that other attributes add,
-  for example `X.onCurve_iff` from Mathlib's `@[mk_iff]`, are spec sources.
+  for example `X.onCurve_iff` from Mathlib's `@[mk_iff]`, are spec sources. Up to 0.25.1, the
+  `extraction-artifact-suffixes` key of the target's `.verilib/probes/config.json` also flagged
+  theorems as generated, so they were not spec sources unless the primary-spec exception in
+  "Spec sources" applied. From 0.26.0 probe-lean does not read
+  that file.
 
 ## Primary spec
 
