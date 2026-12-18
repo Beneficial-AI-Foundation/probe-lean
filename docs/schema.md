@@ -213,8 +213,8 @@ target.
 
 Every atom carries every field below unless the type says "or absent". The Source column says
 where the value comes from: auto (computed from the environment), attribute (a Lean attribute on
-the declaration), or docstring (the docstring of the declaration). probe-lean reads no
-probe configuration from the target project.
+the declaration), or docstring (the docstring of the declaration). probe-lean no longer reads
+`.verilib/probes/config.json`, so no flag comes from that file.
 
 | Field | Type | Source | Description |
 |-------|------|--------|-------------|
