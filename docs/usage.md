@@ -365,9 +365,9 @@ The output then holds only atoms from that module prefix. The import and the ker
 
 ## Configuration
 
-probe-lean reads no probe configuration from the target project. It reads only the Lake
-configuration (`lakefile.toml` or `lakefile.lean`) to build the project. Up to 0.25.1, `extract` read the
-flags `is-hidden`, `is-ignored`, `is-aeneas-generated` and `is-relevant` from the project's
+probe-lean reads no probe configuration from the target project. It still reads the files that
+Lake and Lean need to build it, such as `lakefile.toml` and `lean-toolchain`. Up to 0.25.1,
+`extract` read the flags `is-hidden`, `is-ignored`, `is-aeneas-generated` and `is-relevant` from the project's
 `.verilib/probes/config.json`. The target project is the code under audit, so its author could
 use the file to hide an unverified atom. From 0.26.0 the flags come from automatic detection only,
 and probe-lean ignores the file. See [schema.md](schema.md#generated-code-hiding).
