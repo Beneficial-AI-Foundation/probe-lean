@@ -1,6 +1,6 @@
 import Asm.Basic
 
-/-! A `*External` module: rule 3 trusts every non-proof. -/
+/-! A `FunsExternal` module: rule 3 trusts every non-proof. -/
 
 /-- A hand-written model with `sorry`: its own name. -/
 def ext_add (a b : Nat) : Nat := sorry

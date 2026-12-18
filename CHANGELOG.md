@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-18
+
+### Changed
+
+- Rule 3 of the trusted base applies only to a project module whose last name component is exactly `FunsExternal` or `TypesExternal`, the two files that Aeneas asks the user to write by hand (#185). Up to 0.26.0 it applied to every module whose last component ended with `External`. The target author picks module names, so a rename such as `Toy.NotExternal` turned each `sorry` model in that module into a trusted constant. A project that used another `*External` name loses rule-3 trust there: rule 3 no longer puts the declarations of that module in the trusted base T, and they and their callers get the status that the kernel taint walk and the other trust rules give them. The Aeneas targets dalek, SPQR, SymCRust and KVAC use only the two accepted names. `extract` and `check-axioms` print two notes on stderr, each only if its list is not empty: `Note(rule 3): … named FunsExternal or TypesExternal; rule 3 applies to their non-proof declarations: …` and `Note(rule 3): … end with External but are not FunsExternal or TypesExternal; rule 3 does not trust them: …`. The output format does not change. See docs/verification-status.md, section "Rule 3".
+- The `assumptions` fixture module `Asm.FooExternal` is now `Asm.FunsExternal`, and the example atom `external_helper` is in `ExampleProject.FunsExternal`.
+
+### Added
+
+- The end-to-end fixture `tests/fixtures/rule3-names`, run in the `test` and `test-newest` CI jobs.
+
 ## [0.25.1] - 2026-12-18
 
 ### Fixed

@@ -87,8 +87,8 @@ private def fixtureAtoms : Array UnifiedAtom := #[
     assumptions := some #["ExampleProject.axiomatic_truth"]
     codomainIsProp := true },
   { mkAtom "external_helper" .def .trusted 3 with
-    codeModule := "ExampleProject.CoreExternal"
-    codePath := "ExampleProject/CoreExternal.lean"
+    codeModule := "ExampleProject.FunsExternal"
+    codePath := "ExampleProject/FunsExternal.lean"
     trustedReason := some "external"
     codomainHead := some "Nat" },
   { mkAtom "helper" .def .transitivelyVerified 18 with

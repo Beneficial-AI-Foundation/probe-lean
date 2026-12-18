@@ -61,7 +61,7 @@ CI (`.github/workflows/ci.yml`, on push and PR to `main`) runs these jobs:
 
 - `build`: builds the project.
 - `shell-tests`: the Lean version-policy and installer helper tests, and the tests of `tools/audit/check-graph.py`.
-- `test`: the unit suite and end-to-end `extract`, `check-axioms` and `tools/audit/check-graph.py` checks. The checks run on the Lake projects in `tests/fixtures/` (`aux-fold`, `collision`, `merge`, `cross-merge`, `assumptions`, `module-merge`, `module-collision`, `orphan`, `step-spec`, `private-collision`, `stale`, `lakefile-lean`). `tests/fixtures/stale` also holds the artifact cache check and the Lean version check. The job also regenerates the example fixture and fails on any diff.
+- `test`: the unit suite and end-to-end `extract`, `check-axioms` and `tools/audit/check-graph.py` checks. The checks run on the Lake projects in `tests/fixtures/` (`aux-fold`, `collision`, `merge`, `cross-merge`, `assumptions`, `module-merge`, `module-collision`, `orphan`, `step-spec`, `private-collision`, `stale`, `lakefile-lean`, `rule3-names`). `tests/fixtures/stale` also holds the artifact cache check and the Lean version check. The job also regenerates the example fixture and fails on any diff.
 - `test-newest`: the same suite and fixture checks on the newest supported Lean (`LEAN_VERSION` in the job).
 - `check-version`: `ProbeLean/Version.lean` matches `lakefile.toml`.
 - `check-extract`: runs `probe-extract-check` on the example fixture.
@@ -102,7 +102,7 @@ Do **not** hardcode version strings anywhere else. Use `ProbeLean.version` (or `
 - `ProbeLean/Atomize.lean`: converts declarations to `Atom` structs, applies the filtering flags, and runs the taint pass after import.
 - `ProbeLean/Taint.lean`: the kernel taint pass. It builds the project constant set P, computes T, runs the walk and the set walk, and formats the diagnostics and the assumption categories.
 - `ProbeLean/AxiomCheck.lean`: the `sorryAx` reachability walk with a blocked set and a shared memo, and the set walk that computes the `assumptions` of every project constant.
-- `ProbeLean/Trust.lean`: the three trust rules (`axiom`, `externally_verified`, `*External` module), the only place they are written.
+- `ProbeLean/Trust.lean`: the three trust rules (`axiom`, `externally_verified`, a module named `FunsExternal` or `TypesExternal`), the only place they are written.
 - `ProbeLean/TagSet.lean`: reads the `@[externally_verified]` tag set statically from the target's olean entries.
 - `ProbeLean/Transitive.lean`: applies the taint pass result to atoms (`applyTaintStatus`, status and `assumptions`) and counts the final statuses.
 - `ProbeLean/Coimport.lean`: preflight check that finds duplicate declarations across project modules in `.olean` headers before import.

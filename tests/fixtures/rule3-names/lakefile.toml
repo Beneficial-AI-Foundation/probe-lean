@@ -1,0 +1,9 @@
+name = "toy"
+defaultTargets = ["Toy"]
+
+# The rule-3 module-name fixture (#185). `Toy.FunsExternal` is a name that rule 3
+# accepts, `Toy.NotExternal` only ends with `External`. Each holds a `sorry` model,
+# and `Toy.Use` calls both. No root `Toy.lean`, so the library uses `globs`.
+[[lean_lib]]
+name = "Toy"
+globs = ["Toy.+"]
