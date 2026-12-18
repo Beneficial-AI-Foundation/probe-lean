@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-18
+
 ### Fixed
 
 - `code-path` is the file Lake compiles for the module, so it includes the `srcDir` of the library or package (#176). The workspace helper reports `Module.leanFile` for each project module (`OwnerInfo.leanFile`), and the source path of a module comes from it. Before, probe-lean read `<project>/<Module/Path>.lean`: a module of a library with a `srcDir` had an empty `code-path` (a project with `srcDir := "CODE"` and modules `App.*` had no code path at all), and when a file existed at that path, `code-path`, `code-text` and the scanned attributes came from a file Lake never compiles. probe-lean no longer reads that path for a project module. If Lake gives no usable file, the `code-path` is empty: the file is outside the project or has a `..` component, or two libraries or executables that own the module name different files. The `lakefile-lean` end-to-end fixture checks the code paths and has a decoy `Inner/A.lean` at the project root.
