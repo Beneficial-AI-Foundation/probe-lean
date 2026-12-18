@@ -596,8 +596,10 @@ lemma that one module realizes for a private definition of another module, such 
 Each generated declaration has a kind, which only the [auxiliary fold](#auxiliary-dependency-folding)
 uses. Kind `member` is a structural member of a type or definition: rules 3 and 6, equation
 lemmas, constructor lemmas and companions. The fold does not look through it. Kind `auxiliary`
-is everything else: rules 1, 2 and 7, the names that Lean realizes on demand, and the `ofNat`
-helpers of `deriving DecidableEq`. When it has a value, the fold looks
+is everything else: rules 1, 2 and 7, the names that Lean realizes on demand, the `ofNat`
+helpers of `deriving DecidableEq`, and `casesOn` and `functor_unfold` under a `coinductive`
+predicate `P`. The values of these two go through the flat inductive `P._functor`, so the fold
+keeps an edge from a caller to a `sorry` under a trusted `P`. When it has a value, the fold looks
 through it and adds the project constants under it.
 
 `notation` and `syntax` declarations, such as `«term𝔼[_]»`, are not generated. The `_aux_`

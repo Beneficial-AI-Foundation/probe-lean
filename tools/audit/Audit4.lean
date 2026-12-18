@@ -352,11 +352,15 @@ private def ownGeneratedKind (env : Environment) (n : Name)
     match n with
     | .str p s =>
       if (ctorLemmaNames.contains s && env.find? p matches some (.ctorInfo _)) ||
-         (isInductiveCompanionName s && env.find? p matches some (.inductInfo _)) ||
-         (isCoinductiveCompanionName s && env.find? (p ++ `_functor) matches some (.inductInfo _))
+         (isInductiveCompanionName s && env.find? p matches some (.inductInfo _))
       then
         some .member
-      else if enumHelperNames.contains s && env.find? p matches some (.inductInfo _) then
+      -- The coinductive companions are `auxiliary`: their values go through the flat
+      -- inductive `P._functor`, whose constructor types can name a `sorry` carrier
+      -- that a trusted `P` hides from the walk. The fold keeps that path.
+      else if (enumHelperNames.contains s && env.find? p matches some (.inductInfo _)) ||
+              (isCoinductiveCompanionName s &&
+                env.find? (p ++ `_functor) matches some (.inductInfo _)) then
         some .auxiliary
       else none
     | _ => none

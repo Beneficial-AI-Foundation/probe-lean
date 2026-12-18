@@ -371,6 +371,10 @@ def checkStatuses (fs : Failures) (data : Json) (helperHasRange ownSorryDirect :
   -- then the direct carrier and never an atom). Never `transitively-verified`.
   expect "probe:ownSorry" (if ownSorryDirect then "unverified" else "verified")
   check fs "ownSorry._proof_1 is not an atom" (data.getObjVal? "probe:ownSorry._proof_1").toOption.isNone
+  -- C11-1: the fold looks through the coinductive companion `CoInf.functor_unfold`.
+  expect "probe:coViaUnfold" "verified"
+  check fs "coViaUnfold lists coBad through CoInf.functor_unfold"
+    ((strArray data "probe:coViaUnfold" "dependencies").contains "probe:coBad")
   checkStatusOrigin fs data ownSorryDirect
   checkStmtTaint fs data
   checkRound3 fs data helperHasRange
@@ -387,6 +391,8 @@ def checkGraphReport (fs : Failures) (path : String) (ownSorryDirect : Bool) : I
     (!lines.any fun l => l.startsWith "Divergence(graph): probe:viaVouched")
   check fs "no divergence on the companion"
     (!lines.any fun l => l.startsWith "Divergence(graph): probe:vouched.mvcgen_spec")
+  check fs "no divergence on coViaUnfold (the fold looks through CoInf.functor_unfold)"
+    (!lines.any fun l => l.startsWith "Divergence(graph): probe:coViaUnfold")
   -- With the proof obligation abstracted, the emitted graph has no node for
   -- `ownSorry._proof_1` (the fold recovers project edges, and the auxiliary has none),
   -- so the graph-BFS sees `ownSorry` as clean while the walk does not.
@@ -472,7 +478,7 @@ def checkExtBundleTrust (fs : Failures) (trusted : Array String) : IO Unit := do
     (name == "ExtBundle" || name.startsWith "ExtBundle.") &&
       reason == "[external]" && module == "Demo.FunsExternal"
   let (extBundle, others) := entries.partition isExtBundle
-  check fs "T lists exactly 13 constants besides ExtBundle's" (others.size == 13)
+  check fs "T lists exactly 14 constants besides ExtBundle's" (others.size == 14)
   check fs "T: ExtBundle and its data field are trusted"
     (extBundle.any (·.1 == "ExtBundle") && extBundle.any (·.1 == "ExtBundle.val"))
   check fs "T: the Prop field ExtBundle.pos is not trusted"
@@ -546,15 +552,21 @@ def checkAxiomsReport (fs : Failures) (path : String) (helperHasRange ownSorryDi
     l.startsWith "  sigF." || l.startsWith "  sigG."
   check fs "every listed helper of the ppEven and sigF blocks is not emitted"
     (mutualHelpers.all (·.endsWith " [not emitted]"))
+  -- `CoInf` of `Demo/Trust.lean` (C11-1): `coBad` and `coViaUnfold`, plus `CoInf` and
+  -- the declarations under it, whose number depends on the toolchain.
+  let coHelpers := lines.filter fun l => l.startsWith "  CoInf"
+  check fs "coBad is listed as direct, coViaUnfold and CoInf.functor_unfold are listed"
+    (has "  coBad [direct]" && has "  coViaUnfold" && has "  CoInf.functor_unfold [not emitted]")
   -- 24 constants before `ownSorry`; it adds itself, plus its auxiliary when abstracted.
   -- `Demo.StmtTaint` adds 5, `Demo.Mutual` 5 plus the generated helpers of the
-  -- `ppEven` and `sigF` blocks.
-  let expectedTainted := 34 + mutualHelpers.size + (if ownSorryDirect then 1 else 2)
+  -- `ppEven` and `sigF` blocks, `CoInf` 2 plus its own lines.
+  let expectedTainted := 36 + mutualHelpers.size + coHelpers.size +
+    (if ownSorryDirect then 1 else 2)
   check fs "the count line matches"
     (allLines.contains s!"{expectedTainted} constant(s) rest on an unexcused project sorry:")
   check fs s!"the tainted section lists exactly {expectedTainted} constants" (lines.size == expectedTainted)
   check fs "the tag-set line names the target's extension"
-    (allLines.contains "externally_verified tag set: 7 name(s) from externallyVerifiedAttr")
+    (allLines.contains "externally_verified tag set: 8 name(s) from externallyVerifiedAttr")
   -- The trusted base itself: every rule's entries with reason and module, and the
   -- statement of each rule-3 model.
   let trusted := sectionUnder allLines (fun l => l.endsWith " trusted constant(s) (T):")
