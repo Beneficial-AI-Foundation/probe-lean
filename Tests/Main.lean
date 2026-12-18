@@ -5402,7 +5402,7 @@ namespace AsmEnv
 
 axiom univAx : Type
 axiom plainAx : (0 : Nat) < 5
-axiom bvCertAx : ∀ c : Std.Sat.CNF Nat, Std.Tactic.BVDecide.Reflect.verifyCert c "" = true
+axiom bvCertAx : ∀ c, Std.Tactic.BVDecide.Reflect.verifyCert c "" = true
 axiom bvExprAx : ∀ e : Std.Tactic.BVDecide.BVLogicalExpr,
   Std.Tactic.BVDecide.Reflect.verifyBVExpr e "" = true
 axiom x._native.decide.ax_1_1 : True
