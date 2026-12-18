@@ -371,7 +371,7 @@ Not covered:
 
 ### Relevance
 
-`is-relevant` is `true` for every atom. Up to 0.25.0, the `relevant-crate` key of the target's
+`is-relevant` is `true` for every atom. Up to 0.25.1, the `relevant-crate` key of the target's
 `.verilib/probes/config.json` could set it to `false`. probe-lean stopped reading that file in
 0.26.0, because the target project is the code under audit, and its author could use the file to
 hide atoms. The field stays so that existing readers keep working.
@@ -384,7 +384,7 @@ projections, and `@[step]` companions.
 The only `is-aeneas-generated` atoms are the companion theorems `X.mvcgen_spec` that Aeneas's
 `@[step]` adds next to a tagged `theorem X`.
 
-Up to 0.25.0, the target's `.verilib/probes/config.json` could also set `is-hidden`,
+Up to 0.25.1, the target's `.verilib/probes/config.json` could also set `is-hidden`,
 `is-ignored` and `is-aeneas-generated` (through `extraction-artifact-suffixes`). probe-lean
 stopped reading that file in 0.26.0, for the reason in [Relevance](#relevance).
 
