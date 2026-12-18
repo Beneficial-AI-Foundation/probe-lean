@@ -9,7 +9,9 @@ Run from a fresh copy of this directory (no `.lake`), after
 The package has `srcDir := "src"`, the library `Lib` has its own `srcDir`, the
 library `«a.b»` needs `«»` quotes, and the default executable `«my-exe»` has root
 `Main`. probe-lean must build all three default targets, emit the atoms of both
-libraries and of `Main`, and not link the executable.
+libraries and of `Main`, and not link the executable. Each atom's `code-path`
+is the file Lake compiles, under the library's `srcDir`, not the decoy
+`Inner/A.lean` at the project root (issue #176).
 """
 
 import json
@@ -35,6 +37,11 @@ def main():
     check("inner_thm is transitively-verified",
           data.get("probe:inner_thm", {}).get("verification-status") == "transitively-verified")
     check("the executable was not linked", not os.path.exists(".lake/build/bin"))
+    for atom, path in (("probe:inner_thm", "src/Lib/Inner/A.lean"),
+                       ("probe:dotted_thm", "src/a.b.lean"),
+                       ("probe:main_thm", "src/Main.lean")):
+        got = data.get(atom, {}).get("code-path")
+        check(f"{atom} code-path is {path} (got {got!r})", got == path)
     print()
     if failures:
         print(f"lakefile-lean end-to-end check: {len(failures)} assertion(s) failed:")

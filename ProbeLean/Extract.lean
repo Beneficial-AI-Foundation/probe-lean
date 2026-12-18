@@ -314,7 +314,10 @@ def prepareProject (projectPath : System.FilePath) (sel : Selection)
   if !rejected.isEmpty then return ← fail (formatRejections rejected)
   let emitted := emittedSet importSet p owners pre? sel.libraries
   IO.println s!"Analyzing {emitted.size} of {p.size} project modules..."
-  return .ok { importSet, headers, emitted, searchPath := sp, buildDir, nixMode }
+  -- Every module of P is seeded, with `""` when Lake gave no usable file, so none
+  -- falls back to the `<project>/<Mod>.lean` guess.
+  let sourcePaths := owners.map fun o => (o.module, o.leanFile.getD "")
+  return .ok { importSet, headers, emitted, searchPath := sp, buildDir, nixMode, sourcePaths }
 
 /-- Step 2. The kernel walk decides the status. This step prints how many atoms
     are direct carriers. -/

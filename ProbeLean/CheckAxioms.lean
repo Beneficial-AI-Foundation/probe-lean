@@ -78,7 +78,7 @@ def runCheckAxiomsInProject (projectPath : System.FilePath) (sel : Selection := 
   let selFilter := mkProjectFilter env prepared.emitted
   let consts := projectConstants env pFilter
   let fileCache : FileCache ← IO.mkRef {}
-  let pathCache : ModulePathCache ← IO.mkRef {}
+  let pathCache ← seedModulePathCache projectPath prepared.sourcePaths
   let (pt, _) ← computeProjectTaint env projectPath pFilter fileCache pathCache consts
     (moduleCount := prepared.headers.size)
   reportTaintWarnings pt

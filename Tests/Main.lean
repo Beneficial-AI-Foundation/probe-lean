@@ -6064,9 +6064,47 @@ def testDecodeOwners (result : TestResult) : IO TestResult := do
   result ← test "non-JSON owners fail" (decodeOwners "oops" matches .error _) result
   result ← test "non-JSON last line fails" (decodeOwners "[]\noops" matches .error _) result
   result ← test "empty owners output fails" (decodeOwners "\n" matches .error _) result
+  result ← test "leanFile is decoded, and none when missing"
+    ((decodeOwners "[{\"module\":\"A\",\"lib\":\"A\",\"leanFile\":\"CODE/A.lean\"},{\"module\":\"B\"}]").toOption
+      == some #[{ module := `A, lib := some `A, leanFile := some "CODE/A.lean" }, { module := `B }]) result
   let req := #[Lean.Name.mkSimple "a.b", `X.Y, (Lean.Name.mkSimple "Misc").str "Real-EReal"]
   result ← test "owner request round trip with «» names"
     ((decodeOwnerRequest (encodeOwnerRequest req)).toOption == some req) result
+  return result
+
+def testRelativeSourcePath (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println "Testing relativeSourcePath..."
+  let r := relativeSourcePath "/work/p"
+  result ← test "./ is dropped" (r "./CODE/LeanWrite/Main.lean" == some "CODE/LeanWrite/Main.lean") result
+  result ← test "srcDir path kept, inner ./ dropped" (r "./src/./Lib/Inner/A.lean" == some "src/Lib/Inner/A.lean") result
+  result ← test "a space and & stay in the path"
+    (r "./SPECS/Privacy & Security/A.lean" == some "SPECS/Privacy & Security/A.lean") result
+  result ← test "absolute path inside cwd is made relative" (r "/work/p/src/Main.lean" == some "src/Main.lean") result
+  result ← test "absolute path outside cwd is none" (r "/other/src/Main.lean" == none) result
+  result ← test "cwd prefix must end at a component" (r "/work/pp/Main.lean" == none) result
+  result ← test "a .. component is none" (r "./src/../../Main.lean" == none) result
+  result ← test "empty path is none" (r "./" == none) result
+  if !System.Platform.isWindows then
+    result ← test "a \\ is not a separator off Windows"
+      (r "./CODE\\special/A.lean" == some "CODE\\special/A.lean") result
+  return result
+
+/-- A seeded module never falls back to the `<project>/<Mod>.lean` guess (#176). -/
+def testSeedModulePathCache (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println "Testing seedModulePathCache..."
+  let dir : System.FilePath := "/tmp/probe-lean-test-seed-" ++ toString (← IO.monoNanosNow)
+  IO.FS.createDirAll (dir / "src")
+  for f in ["A.lean", "B.lean", "C.lean", "src/A.lean"] do
+    IO.FS.writeFile (dir / f) ""
+  let cache ← seedModulePathCache dir #[(`A, "./src/A.lean"), (`B, ""), (`C, "src/C.lean")]
+  let env ← Lean.mkEmptyEnvironment
+  let get (m : Lean.Name) := moduleSourcePathCached cache env dir m
+  result ← test "seeded path under srcDir is used" ((← get `A) == "src/A.lean") result
+  result ← test "seeded empty path does not read the root decoy" ((← get `B) == "") result
+  result ← test "seeded missing file does not read the root decoy" ((← get `C) == "") result
+  IO.FS.removeDirAll dir
   return result
 
 def testGithashCheck (result : TestResult) : IO TestResult := do
@@ -6359,6 +6397,8 @@ def runSuiteH (result : TestResult) : IO TestResult := do
   result ← testLeanLibDirCheck result
   result ← testModulePrefix result
   result ← testOwnership result
+  result ← testRelativeSourcePath result
+  result ← testSeedModulePathCache result
   result ← testEmittedSet result
   result ← testClosureWalk result
   result ← testClosureFiles result

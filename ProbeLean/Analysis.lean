@@ -311,7 +311,7 @@ def sortDedupNames (arr : Array Name) : Array Name :=
     Converts component-wise via `moduleNameToRelPath`. `Name.toString` wraps
     non-identifier components in guillemets (`Misc/«Real-EReal-ENNReal».lean`), a
     path that never exists on disk. With it, such modules lose their source location
-    (and with it code text, source attributes, and sorry matching). -/
+    (and with it code text and source attributes). -/
 def getModuleSourcePath (_env : Environment) (projectPath : System.FilePath) (modName : Name) : IO (Option String) := do
   let some rel := moduleNameToRelPath modName | return none
   let relPath := rel ++ ".lean"
@@ -1442,6 +1442,20 @@ def foldAtomDeps (env : Environment) (isProjectMember : Name → Bool)
     stripped, `""` when the source file is not found). One `pathExists` per module
     instead of one per declaration. -/
 abbrev ModulePathCache := IO.Ref (Std.HashMap Name String)
+
+/-- A `ModulePathCache` seeded with the source paths that Lake reports for the
+    project's modules (`PreparedProject.sourcePaths`), so a module of a library with a
+    `srcDir` gets the file Lake compiles, not `<project>/<Mod>.lean` (issue #176). A
+    seeded path that is `""` or whose file is missing is cached as `""`, never
+    replaced by a file at the project root. Modules not in `sources` still go through
+    `getModuleSourcePath`. -/
+def seedModulePathCache (projectPath : System.FilePath)
+    (sources : Array (Name × String)) : IO ModulePathCache := do
+  let mut m : Std.HashMap Name String := {}
+  for (mod, rel) in sources do
+    let rel := stripLeadingDotSlash rel
+    m := m.insert mod (if !rel.isEmpty && (← (projectPath / rel).pathExists) then rel else "")
+  IO.mkRef m
 
 /-- `getModuleSourcePath` through the cache. -/
 def moduleSourcePathCached (cache : ModulePathCache) (env : Environment)

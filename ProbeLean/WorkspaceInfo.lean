@@ -41,12 +41,39 @@ structure WorkspaceInfo where
 
 /-- One entry of the answer of `workspace-owners`: the `lean_lib` that
     `ws.root.findModule?` returns for `module`, and the `lean_exe` of the root
-    package whose root is `module`. -/
+    package whose root is `module`. `leanFile` is the source file Lake compiles for
+    `module` (`Module.leanFile`, so the library's `srcDir` is in it), relative to the
+    project directory (`relativeSourcePath`). It is `none` when no library or
+    executable of the root package owns `module`, when two owners name different
+    files, or when the path is not inside the project. -/
 structure OwnerInfo where
   module : Name
   lib : Option Name := none
   exe : Option Name := none
+  leanFile : Option String := none
   deriving ToJson, FromJson, Repr, BEq, Inhabited
+
+/-- `path`, a source path that Lake computed for a workspace loaded at `"."`, as a
+    project-relative path with `/` separators: leading `./` dropped, and `cwd/`
+    dropped when `path` is absolute and inside `cwd`. A `\` is a separator only on
+    Windows. `none` for an empty path, an absolute path outside `cwd`, or a path with
+    a `..` component. The check is on the path only: a symlink inside the project is
+    followed. -/
+def relativeSourcePath (cwd path : String) : Option String :=
+  let parts (s : String) : List String :=
+    let s := if System.Platform.isWindows then s.replace "\\" "/" else s
+    (s.splitOn "/").filter fun c => !c.isEmpty && c != "."
+  let pathParts := parts path
+  let rel? : Option (List String) :=
+    if (path : System.FilePath).isAbsolute then
+      let cwdParts := parts cwd
+      if !cwdParts.isEmpty && cwdParts.isPrefixOf pathParts then
+        some (pathParts.drop cwdParts.length)
+      else none
+    else some pathParts
+  match rel? with
+  | some rel => if rel.isEmpty || rel.contains ".." then none else some ("/".intercalate rel)
+  | none => none
 
 /-- The exit code of the helper when the target's Lean is not the Lean of
     probe-lean. The helper then does not load the workspace. -/
