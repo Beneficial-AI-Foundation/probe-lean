@@ -270,10 +270,11 @@ structure TaintResult where
     recognises it because the target test precedes the blocked test.
 
     A trusted root (`trusted`) has its statement as its only out-edges
-    (`statementChildren`). The caller passes only the members of T whose trust
-    excuses a proof (`Taint.excusingTrust`). A rule-3 model is walked like an untrusted
-    constant. The trusted-base decision excuses its proof but not its
+    (`statementChildren`). The trusted-base decision excuses its proof but not its
     statement, so a `sorry` behind the statement still taints it and its callers.
+    The caller passes only the members of T whose trust excuses a proof
+    (`Taint.excusingTrust`). A rule-3 model is not one of them, so the walk follows
+    its type and value like those of an untrusted constant.
 
     `childrenOverride` replaces the environment's out-edges for the untrusted names
     it holds. The caller uses it for a name that several project modules declare
