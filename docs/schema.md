@@ -381,8 +381,10 @@ hide atoms. The field stays so that existing readers keep working.
 probe-lean sets `is-hidden` on auto-detected generated atoms only: `deriving` clusters,
 projections, and `@[step]` companions.
 
-The only `is-aeneas-generated` atoms are the companion theorems `X.mvcgen_spec` that Aeneas's
-`@[step]` adds next to a tagged `theorem X`.
+`is-aeneas-generated` comes from the name shape only: a theorem `X.mvcgen_spec` whose parent `X` is
+a theorem or is not found. This is the shape of the companion that Aeneas's `@[step]` adds next to
+a tagged `theorem X`. probe-lean does not check for `@[step]`, so a hand-written theorem with this
+name also gets the flag.
 
 Up to 0.25.1, the target's `.verilib/probes/config.json` could also set `is-hidden`,
 `is-ignored` and `is-aeneas-generated` (through `extraction-artifact-suffixes`). probe-lean
