@@ -366,8 +366,8 @@ The output then holds only atoms from that module prefix. The import and the ker
 ## Configuration
 
 probe-lean no longer reads `.verilib/probes/config.json` from the target project. Up to 0.25.1,
-`extract` read the flags `is-hidden`, `is-ignored`, `is-aeneas-generated` and `is-relevant` from the project's
-`.verilib/probes/config.json`. The target project is the code under audit, so its author could
+`extract` read this file. Its keys `is-hidden`, `is-ignored`, `extraction-artifact-suffixes` and
+`relevant-crate` set the flags `is-hidden`, `is-ignored`, `is-aeneas-generated` and `is-relevant`. The target project is the code under audit, so its author could
 use the file to hide an unverified atom. From 0.26.0 the flags come from automatic detection only,
 and probe-lean ignores the file. See [schema.md](schema.md#generated-code-hiding).
 
