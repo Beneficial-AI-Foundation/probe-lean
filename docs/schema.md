@@ -214,7 +214,7 @@ target.
 Every atom carries every field below unless the type says "or absent". The Source column says
 where the value comes from: auto (computed from the environment), attribute (a Lean attribute on
 the declaration), or docstring (the docstring of the declaration). probe-lean reads no
-configuration from the target project.
+probe configuration from the target project.
 
 | Field | Type | Source | Description |
 |-------|------|--------|-------------|
@@ -233,7 +233,7 @@ configuration from the target project.
 | `is-relevant` | bool | auto | Always `true`. Kept for compatibility, see [Relevance](#relevance). |
 | `is-hidden` | bool | auto | See [Generated-code hiding](#generated-code-hiding). |
 | `is-lean-generated` | bool | auto | Core-Lean output: `deriving`-generated instance clusters and structure or class projections. |
-| `is-aeneas-generated` | bool | auto | Exists only because of Aeneas, see [Generated-code hiding](#generated-code-hiding). |
+| `is-aeneas-generated` | bool | auto | A theorem `X.mvcgen_spec` with the name shape of an Aeneas `@[step]` companion, see [Generated-code hiding](#generated-code-hiding). |
 | `is-ignored` | bool | auto | Always `false`. Kept for compatibility. |
 | `is-protected` | bool | auto | The declaration is `protected` (`Lean.isProtected`). A `private protected` declaration reads `true`. Output from before 0.24.0 has no field, and readers take `false`. |
 | `is-primary-spec` | bool | attribute + docstring | The declaration carries `@[primary_spec]`, or its docstring has the word `primary-spec`. This means tagged or marked, not chosen, see [spec-relationships.md](spec-relationships.md). |
@@ -379,7 +379,7 @@ hide atoms. The field stays so that existing readers keep working.
 ### Generated-code hiding
 
 probe-lean sets `is-hidden` on auto-detected generated atoms only: `deriving` clusters,
-projections, and `@[step]` companions.
+projections, and theorems with the name shape of an `@[step]` companion.
 
 `is-aeneas-generated` comes from the name shape only: a theorem `X.mvcgen_spec` whose parent `X` is
 a theorem or is not found. This is the shape of the companion that Aeneas's `@[step]` adds next to
