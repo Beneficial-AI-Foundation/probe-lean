@@ -57,8 +57,8 @@ structure OwnerInfo where
     project-relative path with `/` separators: leading `./` dropped, and `cwd/`
     dropped when `path` is absolute and inside `cwd`. A `\` is a separator only on
     Windows. `none` for an empty path, an absolute path outside `cwd`, or a path with
-    a `..` component, so a source outside the project is never read as the module's
-    source. -/
+    a `..` component. The check is on the path only: a symlink inside the project is
+    followed. -/
 def relativeSourcePath (cwd path : String) : Option String :=
   let parts (s : String) : List String :=
     let s := if System.Platform.isWindows then s.replace "\\" "/" else s

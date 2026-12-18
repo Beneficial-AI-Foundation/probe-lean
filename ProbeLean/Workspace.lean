@@ -91,9 +91,9 @@ def runWorkspaceOwners (file : System.FilePath) : IO UInt32 := do
     -- The file Lake compiles, under the owner's `srcDir`. If two owners name different
     -- files, the file depends on the target that is built, so none is reported.
     let files := (ws.root.leanLibs.filterMap (·.findModule? n) ++ exes.map (·.root)).map
-      (·.leanFile.toString)
+      fun m => relativeSourcePath cwd m.leanFile.toString
     let leanFile := match files.toList.eraseDups with
-      | [f] => relativeSourcePath cwd f
+      | [f] => f
       | _ => none
     ({ module := n, lib, exe, leanFile } : OwnerInfo)
   IO.println (toJson owners).compress
