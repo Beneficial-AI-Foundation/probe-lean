@@ -85,13 +85,16 @@ def runWorkspaceOwners (file : System.FilePath) : IO UInt32 := do
     | .ok r => pure r
   let cwd := (← IO.currentDir).toString
   let owners := names.map fun n =>
-    let libMod := ws.root.findModule? n
-    let exe? := ws.root.leanExes.find? (·.root.name == n)
-    let lib := libMod.map (·.lib.name)
-    let exe := exe?.map (·.name)
-    -- The file Lake compiles: under the library's `srcDir`, not `<project>/<Mod>.lean`.
-    let leanFile := (libMod <|> exe?.map (·.root)).bind fun m =>
-      relativeSourcePath cwd m.leanFile.toString
+    let lib := (ws.root.findModule? n).map (·.lib.name)
+    let exes := ws.root.leanExes.filter (·.root.name == n)
+    let exe := exes[0]?.map (·.name)
+    -- The file Lake compiles, under the owner's `srcDir`. If two owners name different
+    -- files, the file depends on the target that is built, so none is reported.
+    let files := (ws.root.leanLibs.filterMap (·.findModule? n) ++ exes.map (·.root)).map
+      (·.leanFile.toString)
+    let leanFile := match files.toList.eraseDups with
+      | [f] => relativeSourcePath cwd f
+      | _ => none
     ({ module := n, lib, exe, leanFile } : OwnerInfo)
   IO.println (toJson owners).compress
   return 0

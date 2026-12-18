@@ -6085,6 +6085,26 @@ def testRelativeSourcePath (result : TestResult) : IO TestResult := do
   result ← test "cwd prefix must end at a component" (r "/work/pp/Main.lean" == none) result
   result ← test "a .. component is none" (r "./src/../../Main.lean" == none) result
   result ← test "empty path is none" (r "./" == none) result
+  if !System.Platform.isWindows then
+    result ← test "a \\ is not a separator off Windows"
+      (r "./CODE\\special/A.lean" == some "CODE\\special/A.lean") result
+  return result
+
+/-- A seeded module never falls back to the `<project>/<Mod>.lean` guess (#176). -/
+def testSeedModulePathCache (result : TestResult) : IO TestResult := do
+  let mut result := result
+  IO.println "Testing seedModulePathCache..."
+  let dir : System.FilePath := "/tmp/probe-lean-test-seed-" ++ toString (← IO.monoNanosNow)
+  IO.FS.createDirAll (dir / "src")
+  for f in ["A.lean", "B.lean", "C.lean", "src/A.lean"] do
+    IO.FS.writeFile (dir / f) ""
+  let cache ← seedModulePathCache dir #[(`A, "./src/A.lean"), (`B, ""), (`C, "src/C.lean")]
+  let env ← Lean.mkEmptyEnvironment
+  let get (m : Lean.Name) := moduleSourcePathCached cache env dir m
+  result ← test "seeded path under srcDir is used" ((← get `A) == "src/A.lean") result
+  result ← test "seeded empty path does not read the root decoy" ((← get `B) == "") result
+  result ← test "seeded missing file does not read the root decoy" ((← get `C) == "") result
+  IO.FS.removeDirAll dir
   return result
 
 def testGithashCheck (result : TestResult) : IO TestResult := do
@@ -6378,6 +6398,7 @@ def runSuiteH (result : TestResult) : IO TestResult := do
   result ← testModulePrefix result
   result ← testOwnership result
   result ← testRelativeSourcePath result
+  result ← testSeedModulePathCache result
   result ← testEmittedSet result
   result ← testClosureWalk result
   result ← testClosureFiles result

@@ -227,7 +227,7 @@ where the value comes from: auto (computed from the environment), config
 | `type-dependencies-external` | array or absent | auto | `probe:` names outside the module filter that the type mentions directly. Absent when empty. |
 | `term-dependencies-external` | array or absent | auto | Same for the body or proof, and for the constructor signatures of an inductive type. |
 | `code-module` | string | auto | Module containing the declaration. For a merged declaration, see [Dependency arrays](#dependency-arrays). |
-| `code-path` | string | auto | Source path relative to the project root. |
+| `code-path` | string | auto | Source path relative to the project root: the file Lake compiles for `code-module`, under the `srcDir` of its library. Empty when Lake gives no file inside the project, or when two owners of the module name different files. |
 | `code-text` | object or null | auto | `{ "lines-start": N, "lines-end": N }`. |
 | `is-in-package` | bool | auto | Always `true`: probe-lean extracts only the project's own modules. Kept as a generic signal. |
 | `is-relevant` | bool | auto / config | See [Relevance](#relevance). |

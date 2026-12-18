@@ -44,8 +44,8 @@ structure WorkspaceInfo where
     package whose root is `module`. `leanFile` is the source file Lake compiles for
     `module` (`Module.leanFile`, so the library's `srcDir` is in it), relative to the
     project directory (`relativeSourcePath`). It is `none` when no library or
-    executable of the root package owns `module`, or when the path is not inside the
-    project. -/
+    executable of the root package owns `module`, when two owners name different
+    files, or when the path is not inside the project. -/
 structure OwnerInfo where
   module : Name
   lib : Option Name := none
@@ -55,15 +55,17 @@ structure OwnerInfo where
 
 /-- `path`, a source path that Lake computed for a workspace loaded at `"."`, as a
     project-relative path with `/` separators: leading `./` dropped, and `cwd/`
-    dropped when `path` is absolute and inside `cwd`. `none` for an empty path, an
-    absolute path outside `cwd`, or a path with a `..` component, so a source outside
-    the project is never read as the module's source. -/
+    dropped when `path` is absolute and inside `cwd`. A `\` is a separator only on
+    Windows. `none` for an empty path, an absolute path outside `cwd`, or a path with
+    a `..` component, so a source outside the project is never read as the module's
+    source. -/
 def relativeSourcePath (cwd path : String) : Option String :=
   let parts (s : String) : List String :=
-    ((s.replace "\\" "/").splitOn "/").filter fun c => !c.isEmpty && c != "."
+    let s := if System.Platform.isWindows then s.replace "\\" "/" else s
+    (s.splitOn "/").filter fun c => !c.isEmpty && c != "."
   let pathParts := parts path
   let rel? : Option (List String) :=
-    if path.startsWith "/" || path.startsWith "\\" then
+    if path.startsWith "/" || (System.Platform.isWindows && path.startsWith "\\") then
       let cwdParts := parts cwd
       if !cwdParts.isEmpty && cwdParts.isPrefixOf pathParts then
         some (pathParts.drop cwdParts.length)

@@ -151,9 +151,9 @@ structure PreparedProject where
   /-- `.lake/build/lib/lean` of the project, a real path. -/
   buildDir : System.FilePath
   nixMode : Option NixMode
-  /-- The source file of each module of P that a library or executable of the root
-      package owns, relative to the project (`OwnerInfo.leanFile`). It includes the
-      library's `srcDir`. -/
+  /-- The source file of each module of P, relative to the project
+      (`OwnerInfo.leanFile`). It includes the library's `srcDir`. It is `""` when the
+      helper reports no file. -/
   sourcePaths : Array (Name × String) := #[]
 
 /-- The names of P. -/
